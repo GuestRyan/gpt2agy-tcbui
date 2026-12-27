@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "tcbui": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/dist/mcp-server.mjs"
+      ],
+      "tools": {
+        "render_tcbui": {
+          "eager": true
+        }
+      }
+    }
+  }
+}

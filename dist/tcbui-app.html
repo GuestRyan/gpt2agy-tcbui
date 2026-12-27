@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="zh-CN" data-style="tcb" data-theme="dark" data-motion="full" data-mood="blue" data-display="inline">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>TCBUI</title>
+  <style id="tcbui-styles">﻿@property --mood-beam-x { syntax: '<length>'; inherits: true; initial-value: 84px; }
+@property --mood-orb-1 { syntax: '<color>'; inherits: true; initial-value: rgba(96, 165, 250, 0.16); }
+@property --mood-orb-2 { syntax: '<color>'; inherits: true; initial-value: rgba(74, 130, 255, 0.12); }
+@property --mood-orb-3 { syntax: '<color>'; inherits: true; initial-value: rgba(87, 184, 122, 0.09); }
+@property --mood-rail-wash { syntax: '<color>'; inherits: true; initial-value: rgba(96, 165, 250, 0.14); }
+:root {
+  --font-sans: "Google Sans Flex Variable", "Google Sans Flex", "Noto Sans SC Variable", "Noto Sans SC", "Microsoft YaHei UI", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Code", "JetBrains Mono", Consolas, monospace;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); --ease-fluid: cubic-bezier(0.22, 1, 0.36, 1); --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ok: #3fb950; --warn: #f59e0b; --danger: #f85149;
+  --c-indigo: #818cf8; --c-emerald: #57B87A; --c-amber: #fb923c; --c-blue: #60a5fa; --c-rose: #ff859d; --c-slate: #cbd5e1;
+}
+html[data-style="tcb"], html[data-style="tcb"][data-theme="dark"] {
+  color-scheme: dark; --bg:#0b0f17; --surface:#121926; --surface-2:#161f2f; --text:#e6edf3; --muted:#8b95a5;
+  --border:rgba(255,255,255,0.09); --rim:rgba(255,255,255,0.14); --rail-bg:rgba(17,24,39,0.72);
+  --rail-shadow:0 12px 36px rgba(0,0,0,0.52), inset 0 1px 0 var(--rim);
+  --card-bg:linear-gradient(180deg, rgba(22,29,41,0.90), rgba(14,19,28,0.94));
+  --card-shadow:0 6px 24px rgba(0,0,0,0.38), inset 0 1px 0 var(--rim);
+  --popover-bg:rgba(20,26,36,0.88); --popover-shadow:0 18px 48px rgba(0,0,0,0.65), inset 0 1px 0 var(--rim);
+  --input-bg:rgba(12,16,24,0.74); --code-bg:rgba(148,163,184,0.14);
+  --rail-blur:blur(18px) saturate(150%); --popover-blur:blur(20px) saturate(160%);
+}
+html[data-style="tcb"][data-theme="light"] {
+  color-scheme: light; --bg:#f1f5fb; --surface:#ffffff; --surface-2:#f6f9ff; --text:#161c26; --muted:#61728a;
+  --border:rgba(15,23,42,0.09); --rim:rgba(255,255,255,0.84); --rail-bg:rgba(255,255,255,0.74);
+  --rail-shadow:0 12px 32px rgba(15,23,42,0.10), inset 0 1px 0 var(--rim);
+  --card-bg:linear-gradient(180deg, rgba(255,255,255,0.95), rgba(246,249,255,0.90));
+  --card-shadow:0 6px 20px rgba(15,23,42,0.07), inset 0 1px 0 var(--rim);
+  --popover-bg:rgba(255,255,255,0.90); --popover-shadow:0 16px 40px rgba(15,23,42,0.16), inset 0 1px 0 var(--rim);
+  --input-bg:rgba(255,255,255,0.88); --code-bg:rgba(15,23,42,0.06);
+  --rail-blur:blur(18px) saturate(140%); --popover-blur:blur(20px) saturate(150%);
+  --c-indigo:#4338ca; --c-emerald:#1f7340; --c-amber:#b84705; --c-blue:#2563eb; --c-rose:#be123c; --c-slate:#475569;
+}
+html[data-style="native"], html[data-style="native"][data-theme="light"] {
+  color-scheme: light; --bg:#ffffff; --surface:#f7f7f8; --surface-2:#ececf1; --text:#0d0d0d; --muted:#666666;
+  --border:rgba(13,13,13,0.10); --rim:transparent; --rail-bg:#f7f7f8; --rail-shadow:0 1px 2px rgba(0,0,0,0.04);
+  --card-bg:#f7f7f8; --card-shadow:0 1px 2px rgba(0,0,0,0.04); --popover-bg:#ffffff; --popover-shadow:0 8px 24px rgba(0,0,0,0.12);
+  --input-bg:#ffffff; --code-bg:rgba(13,13,13,0.07); --rail-blur:none; --popover-blur:none;
+  --c-indigo:#4338ca; --c-emerald:#1f7340; --c-amber:#b84705; --c-blue:#2563eb; --c-rose:#be123c; --c-slate:#475569;
+}
+html[data-style="native"][data-theme="dark"] {
+  color-scheme: dark; --bg:#212121; --surface:#2f2f2f; --surface-2:#3a3a3a; --text:#ececec; --muted:#a1a1aa;
+  --border:rgba(255,255,255,0.10); --rim:transparent; --rail-bg:#2f2f2f; --rail-shadow:0 1px 3px rgba(0,0,0,0.25);
+  --card-bg:#2f2f2f; --card-shadow:0 1px 3px rgba(0,0,0,0.22); --popover-bg:#2f2f2f; --popover-shadow:0 10px 28px rgba(0,0,0,0.45);
+  --input-bg:#212121; --code-bg:rgba(255,255,255,0.10); --rail-blur:none; --popover-blur:none;
+}
+html[data-mood="blue"] { --accent:#60a5fa; --accent-soft:rgba(96,165,250,0.16); --accent-btn:linear-gradient(180deg,#3b82f6,#2563eb); --mood-orb-1:rgba(96,165,250,0.17); --mood-orb-2:rgba(59,130,246,0.11); --mood-rail-wash:rgba(96,165,250,0.14); }
+html[data-theme="light"][data-mood="blue"] { --accent:#2563eb; }
+html[data-mood="indigo"] { --accent:#4a82ff; --accent-soft:rgba(74,130,255,0.16); --accent-btn:linear-gradient(180deg,#0345bd,#023591); --mood-orb-1:rgba(74,130,255,0.17); --mood-orb-2:rgba(3,69,189,0.11); --mood-rail-wash:rgba(74,130,255,0.14); }
+html[data-theme="light"][data-mood="indigo"] { --accent:#023591; }
+html[data-mood="emerald"] { --accent:#57B87A; --accent-soft:rgba(87,184,122,0.16); --accent-btn:linear-gradient(180deg,#57B87A,#349158); --mood-orb-1:rgba(87,184,122,0.16); --mood-orb-2:rgba(52,145,88,0.10); --mood-rail-wash:rgba(87,184,122,0.13); }
+html[data-theme="light"][data-mood="emerald"] { --accent:#1f7340; }
+html[data-mood="rose"] { --accent:#ff859d; --accent-soft:rgba(255,133,157,0.16); --accent-btn:linear-gradient(180deg,#e11d48,#be123c); --mood-orb-1:rgba(255,133,157,0.16); --mood-orb-2:rgba(225,29,72,0.10); --mood-rail-wash:rgba(255,133,157,0.13); }
+html[data-theme="light"][data-mood="rose"] { --accent:#be123c; }
+html[data-mood="amber"] { --accent:#fb923c; --accent-soft:rgba(251,146,60,0.16); --accent-btn:linear-gradient(180deg,#f97316,#ea580c); --mood-orb-1:rgba(251,146,60,0.16); --mood-orb-2:rgba(234,88,12,0.10); --mood-rail-wash:rgba(251,146,60,0.13); }
+html[data-theme="light"][data-mood="amber"] { --accent:#b84705; }
+html[data-mood="slate"] { --accent:#cbd5e1; --accent-soft:rgba(148,163,184,0.16); --accent-btn:linear-gradient(180deg,#64748b,#475569); --mood-orb-1:rgba(203,213,225,0.11); --mood-orb-2:rgba(71,85,105,0.10); --mood-rail-wash:rgba(148,163,184,0.12); }
+html[data-theme="light"][data-mood="slate"] { --accent:#475569; }
+*, *::before, *::after { box-sizing:border-box; }
+html, body { margin:0; min-height:100%; background-color:var(--bg); color:var(--text); font-family:var(--font-sans); font-synthesis:none; line-height:1.45; transition:background-color 240ms var(--ease-fluid), color 200ms var(--ease-out); }
+* { scrollbar-width:thin; scrollbar-color:rgba(148,163,184,0.28) transparent; }
+*::-webkit-scrollbar { width:6px; height:6px; }
+*::-webkit-scrollbar-track { background:transparent; }
+*::-webkit-scrollbar-thumb { background:rgba(148,163,184,0.28); border-radius:999px; }
+*::-webkit-scrollbar-button { display:none; width:0; height:0; }
+.tcb-aurora { position:fixed; inset:0; z-index:0; pointer-events:none; contain:strict; opacity:1; background:radial-gradient(640px circle at 12% 10%, var(--mood-orb-1), transparent 70%), radial-gradient(540px circle at 90% 16%, var(--mood-orb-2), transparent 72%), radial-gradient(520px circle at 50% 96%, var(--mood-orb-3), transparent 74%); transition:--mood-orb-1 600ms var(--ease-fluid), --mood-orb-2 600ms var(--ease-fluid), opacity 260ms var(--ease-fluid); }
+html[data-style="native"] .tcb-aurora { opacity:0; }
+.tcb-shell { position:relative; z-index:1; max-width:860px; margin:0 auto; padding:14px 16px 28px; display:flex; flex-direction:column; gap:12px; transition:max-width 220ms var(--ease-out); }
+html[data-display="expanded"] .tcb-shell { max-width:1200px; }
+.tcb-topbar { position:sticky; top:10px; z-index:10; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:9px 12px; border-radius:14px; border:1px solid var(--border); background:var(--rail-bg); box-shadow:var(--rail-shadow); backdrop-filter:var(--rail-blur); -webkit-backdrop-filter:var(--rail-blur); }
+html[data-style="tcb"] .tcb-topbar { background:radial-gradient(240px circle at var(--mood-beam-x) 50%, var(--mood-rail-wash), transparent 72%), var(--rail-bg); transition:--mood-beam-x 240ms var(--ease-out), --mood-rail-wash 600ms var(--ease-fluid); }
+.tcb-brand { display:flex; align-items:center; gap:8px; min-width:0; }
+.tcb-title { margin:0; font-size:14.5px; font-weight:650; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tcb-subtitle { font-size:12px; color:var(--muted); }
+.tcb-eyebrow { font-size:11px; font-weight:600; letter-spacing:0.03em; color:var(--muted); text-transform:uppercase; }
+.tcb-num { font-variant-numeric:tabular-nums; }
+.tcb-badge { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:600; background:var(--accent-soft); color:var(--accent); border:1px solid rgba(96,165,250,0.25); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.tcb-badge.is-ok { background:rgba(63,185,80,0.14); color:var(--ok); border-color:rgba(63,185,80,0.30); }
+.tcb-badge.is-warn { background:rgba(245,158,11,0.14); color:var(--warn); border-color:rgba(245,158,11,0.30); }
+.tcb-badge.is-danger { background:rgba(248,81,73,0.14); color:var(--danger); border-color:rgba(248,81,73,0.32); }
+.tcb-badge.is-flat { background:var(--surface-2); color:var(--muted); border-color:var(--border); }
+.tcb-inline-code { font-family:var(--font-mono); font-size:0.9em; padding:1px 5px; border-radius:6px; background:var(--code-bg); border:1px solid var(--border); color:var(--text); }
+.tcb-controls { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.tcb-seg { display:inline-flex; padding:2px; border-radius:999px; border:1px solid var(--border); background:var(--surface-2); }
+.tcb-seg-btn { border:0; background:transparent; color:var(--muted); font-family:inherit; font-size:11.5px; font-weight:600; padding:4px 10px; border-radius:999px; cursor:pointer; transition:color 160ms var(--ease-out), background-color 160ms var(--ease-out); }
+.tcb-seg-btn.is-active { background:var(--accent-soft); color:var(--text); }
+.tcb-btn { display:inline-flex; align-items:center; justify-content:center; gap:5px; border:1px solid var(--border); background:var(--surface-2); color:var(--text); font-family:inherit; font-size:12px; font-weight:600; padding:5px 11px; border-radius:10px; cursor:pointer; transition:transform 140ms var(--ease-out), background-color 160ms var(--ease-out), border-color 160ms var(--ease-out), box-shadow 160ms var(--ease-out); }
+.tcb-btn.is-primary { background:var(--accent-btn); color:#fff; border-color:transparent; }
+.tcb-btn.is-danger { background:rgba(248,81,73,0.16); color:var(--danger); border-color:rgba(248,81,73,0.36); }
+@media (hover:hover) and (pointer:fine) { .tcb-btn:hover:not(:disabled) { transform:translate3d(0,-1.5px,0); } }
+.tcb-btn:active:not(:disabled) { transform:scale(0.97); }
+.tcb-btn:disabled { opacity:0.55; cursor:not-allowed; }
+.tcb-card { position:relative; overflow:hidden; background:var(--card-bg); border:1px solid var(--border); border-radius:14px; box-shadow:var(--card-shadow); padding:15px 16px; animation:tcbCardIn 240ms var(--ease-out) both; }
+@keyframes tcbCardIn { from { opacity:0; transform:translate3d(0,8px,0); } to { opacity:1; transform:translate3d(0,0,0); } }
+.tcb-card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+.tcb-card-title { margin:0; font-size:13.5px; font-weight:650; }
+.tcb-hero-card::before { content:""; position:absolute; top:-60px; right:-60px; width:240px; height:240px; pointer-events:none; background:radial-gradient(circle, var(--mood-orb-1), transparent 68%); }
+html[data-style="native"] .tcb-hero-card::before { opacity:0; }
+.tcb-hero { position:relative; display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; }
+.tcb-hero-val-row { display:flex; align-items:baseline; gap:10px; margin-top:8px; flex-wrap:wrap; }
+.tcb-hero-val { font-size:34px; font-weight:750; letter-spacing:-0.025em; line-height:1.08; font-variant-numeric:tabular-nums; }
+.tcb-hero-spark { width:170px; max-width:100%; height:58px; flex-shrink:0; }
+.tcb-hero-stats { display:flex; gap:16px; flex-wrap:wrap; margin-top:10px; }
+.tcb-hero-stat { display:flex; flex-direction:column; font-size:12px; }
+.tcb-hero-stat span:first-child { color:var(--muted); }
+.tcb-hero-stat span:last-child { font-weight:650; font-variant-numeric:tabular-nums; }
+.tcb-kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
+.tcb-kpi { position:relative; overflow:hidden; background:var(--input-bg); border:1px solid var(--border); border-radius:12px; padding:12px 13px 0; display:flex; flex-direction:column; gap:6px; }
+.tcb-kpi-label { font-size:11.5px; color:var(--muted); font-weight:500; }
+.tcb-kpi-main { display:flex; align-items:baseline; gap:3px; font-variant-numeric:tabular-nums; }
+.tcb-kpi-val { font-size:24px; font-weight:750; letter-spacing:-0.02em; line-height:1.1; }
+.tcb-kpi-unit { font-size:12.5px; font-weight:600; color:var(--muted); }
+.tcb-kpi-spark { display:block; width:calc(100% + 26px); margin:4px -13px 0; height:34px; }
+.tcb-carousel-outer { position:relative; }
+.tcb-carousel-track { display:flex; gap:11px; overflow-x:auto; scroll-snap-type:x mandatory; padding:2px 2px 6px; scroll-behavior:smooth; }
+.tcb-carousel-item { flex:0 0 248px; scroll-snap-align:start; background:var(--input-bg); border:1px solid var(--border); border-radius:12px; padding:13px; display:flex; flex-direction:column; gap:8px; }
+.tcb-carousel-eyebrow { display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:11.5px; color:var(--muted); font-weight:600; }
+.tcb-carousel-facts { display:flex; flex-direction:column; border-top:1px solid var(--border); padding-top:6px; gap:5px; }
+.tcb-fact-row { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; padding-bottom:4px; border-bottom:1px dashed var(--border); }
+.tcb-fact-row:last-child { border-bottom:0; padding-bottom:0; }
+.tcb-fact-row span:first-child { color:var(--muted); }
+.tcb-fact-row span:last-child { font-weight:600; font-variant-numeric:tabular-nums; text-align:right; }
+.tcb-circle-nav { width:30px; height:30px; border-radius:999px; border:1px solid var(--border); background:var(--surface-2); color:var(--text); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; font-size:14px; transition:transform 140ms var(--ease-out), border-color 140ms var(--ease-out), background-color 140ms var(--ease-out); }
+@media (hover:hover) and (pointer:fine) { .tcb-circle-nav:hover { border-color:var(--accent); background:var(--accent-soft); transform:translate3d(0,-1px,0); } }
+.tcb-comp-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; }
+.tcb-comp-col { background:var(--input-bg); border:1px solid var(--border); border-radius:12px; padding:13px; display:flex; flex-direction:column; gap:8px; }
+.tcb-comp-col.is-rec { border-color:var(--accent); box-shadow:0 0 0 1px var(--accent-soft); }
+.tcb-accent-title { font-size:15.5px; font-weight:700; margin:0; line-height:1.25; }
+.tcb-accent-indigo { color:var(--c-indigo); } .tcb-accent-emerald { color:var(--c-emerald); } .tcb-accent-amber { color:var(--c-amber); }
+.tcb-accent-blue { color:var(--c-blue); } .tcb-accent-rose { color:var(--c-rose); } .tcb-accent-slate { color:var(--c-slate); }
+.tcb-comp-price { font-size:22px; font-weight:750; font-variant-numeric:tabular-nums; }
+.tcb-comp-list { margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--muted); }
+.tcb-comp-list li::before { content:"✓ "; color:var(--ok); font-weight:700; }
+.tcb-chart-box { position:relative; width:100%; overflow:hidden; }
+.tcb-chart-svg { width:100%; height:auto; display:block; }
+.tcb-line-path { stroke-dasharray:var(--len,600); stroke-dashoffset:0; animation:tcbLineDraw 520ms var(--ease-fluid) both; }
+@keyframes tcbLineDraw { from { stroke-dashoffset:var(--len,600); } to { stroke-dashoffset:0; } }
+.tcb-chart-tip { position:absolute; pointer-events:none; padding:4px 8px; border-radius:8px; font-size:11.5px; background:var(--popover-bg); border:1px solid var(--border); box-shadow:var(--popover-shadow); opacity:0; transform:translate3d(0,4px,0); transition:opacity 125ms var(--ease-out), transform 125ms var(--ease-out); }
+.tcb-chart-tip.is-show { opacity:1; transform:translate3d(0,0,0); }
+.tcb-table-wrap { overflow-x:auto; }
+.tcb-table { width:100%; border-collapse:collapse; font-size:12.5px; font-variant-numeric:tabular-nums; }
+.tcb-table th, .tcb-table td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--border); }
+.tcb-table th { font-size:11.5px; color:var(--muted); cursor:pointer; user-select:none; white-space:nowrap; }
+.tcb-input { width:100%; padding:7px 10px; border-radius:10px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-family:inherit; font-size:12.5px; outline:none; transition:border-color 140ms var(--ease-out); }
+.tcb-input:focus { border-color:var(--accent); }
+.tcb-form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; }
+.tcb-field { display:flex; flex-direction:column; gap:4px; font-size:12px; }
+.tcb-field label { color:var(--muted); font-weight:600; }
+.tcb-approval-details { margin:8px 0 12px; padding-left:18px; font-size:12.5px; color:var(--muted); }
+.tcb-approval-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+.tcb-timeline { display:flex; flex-direction:column; }
+.tcb-step { display:grid; grid-template-columns:28px 1fr; gap:11px; }
+.tcb-step-rail { display:flex; flex-direction:column; align-items:center; }
+.tcb-step-node { width:24px; height:24px; border-radius:999px; display:flex; align-items:center; justify-content:center; font-size:11.5px; font-weight:700; font-variant-numeric:tabular-nums; flex-shrink:0; border:1.5px solid var(--border); background:var(--input-bg); color:var(--muted); }
+.tcb-step-line { width:2px; flex:1; min-height:18px; margin:3px 0; background:var(--border); border-radius:2px; }
+.tcb-step:last-child .tcb-step-line { display:none; }
+.tcb-step.is-done .tcb-step-node { border-color:var(--ok); color:var(--ok); background:rgba(63,185,80,0.14); box-shadow:0 0 10px rgba(63,185,80,0.24); }
+.tcb-step.is-done .tcb-step-line { background:var(--ok); }
+.tcb-step.is-active .tcb-step-node { border-color:var(--accent); color:var(--accent); background:var(--accent-soft); box-shadow:0 0 12px rgba(96,165,250,0.28); }
+.tcb-step.is-active .tcb-step-title { color:var(--accent); }
+.tcb-step-body { padding:2px 0 14px; font-size:12.5px; }
+.tcb-step:last-child .tcb-step-body { padding-bottom:2px; }
+.tcb-step-title { font-weight:650; }
+.tcb-bento { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:10px; }
+.tcb-list { display:flex; flex-direction:column; gap:8px; }
+.tcb-subcard { background:var(--input-bg); border:1px solid var(--border); border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:6px; }
+.tcb-chips { display:flex; flex-wrap:wrap; gap:7px; }
+.tcb-chip { border:1px solid var(--border); background:var(--surface-2); color:var(--text); font-family:inherit; font-size:12px; padding:5px 11px; border-radius:999px; cursor:pointer; transition:transform 140ms var(--ease-out), border-color 140ms var(--ease-out), background-color 140ms var(--ease-out); }
+@media (hover:hover) and (pointer:fine) { .tcb-chip:hover { border-color:var(--accent); background:var(--accent-soft); transform:translate3d(0,-1px,0); } }
+.tcb-toast { position:fixed; right:16px; bottom:16px; z-index:30; padding:8px 13px; border-radius:12px; font-size:12.5px; background:var(--popover-bg); border:1px solid var(--border); box-shadow:var(--popover-shadow); backdrop-filter:var(--popover-blur); -webkit-backdrop-filter:var(--popover-blur); opacity:0; pointer-events:none; transform:translate3d(0,8px,0); transition:opacity 160ms var(--ease-out), transform 160ms var(--ease-out); }
+.tcb-toast.is-show { opacity:1; transform:translate3d(0,0,0); }
+::view-transition-old(root), ::view-transition-new(root) { animation:none; mix-blend-mode:normal; }
+html[data-theme-switching="true"] .tcb-aurora { transition:none!important; opacity:0.7; }
+html[data-theme-switching="true"] .tcb-topbar, html[data-theme-switching="true"] .tcb-toast { backdrop-filter:none!important; -webkit-backdrop-filter:none!important; }
+html[data-motion="subtle"] .tcb-aurora { transition:none; }
+html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="off"] *::after { animation-duration:0.001ms!important; animation-iteration-count:1!important; transition-duration:0.001ms!important; }
+</style>
+</head>
+<body>
+  <div class="tcb-aurora" aria-hidden="true"></div>
+  <main id="tcbui-app" class="tcb-shell"></main>
+  <div id="tcbui-toast" class="tcb-toast" role="status" aria-live="polite"></div>
+  <script id="tcbui-initial-spec" type="application/json">null</script>
+  <script id="tcbui-runtime">﻿(() => {
+  'use strict';
+  const html = document.documentElement;
+  const app = document.getElementById('tcbui-app');
+  const toastEl = document.getElementById('tcbui-toast');
+  const ACCENT_CYCLE = ['indigo', 'emerald', 'amber'];
+  let toastTimer = null, activeVt = null, sparkSeq = 0;
+
+  const DEFAULT_SPEC = {
+    title: 'TCBUI 智能交互界面',
+    subtitle: 'TCB Style S2 / Native 双皮肤四态 · SEP-1865 双向握手',
+    badge: 'v1.0.0',
+    blocks: [
+      { type: 'hero', title: '本月云端算力支出', subtitle: '较上月优化了空闲实例调度与缓存命中率', value: '¥684.50', delta: '环比 -14.2%', trend: 'up', spark: [820, 790, 745, 760, 710, 684.5], stats: [{ label: '调用次数', value: '3315次' }, { label: 'P95 延迟', value: '1.24s' }, { label: '缓存命中', value: '74.2%' }] },
+      { type: 'kpi', title: '核心指标总览', items: [
+        { label: '总请求数', value: '3315次', delta: '+18.4%', trend: 'up', spark: [12, 16, 18, 21, 25, 29] },
+        { label: 'Token 吞吐', value: '16.6M', delta: '+24.1%', trend: 'up', spark: [8, 10, 11, 13, 15, 16.6] },
+        { label: '平均响应', value: '1.24s', delta: '-9.3%', trend: 'up', spark: [1.8, 1.65, 1.5, 1.42, 1.31, 1.24] },
+        { label: '命中率', value: '74.2%', delta: '+6.1%', trend: 'up', spark: [61, 64, 67, 70, 72, 74.2] },
+      ] },
+      { type: 'timeline', title: '构建与发布链路', steps: [
+        { title: '目录与规范校验', desc: '确认零外部依赖与 `dist/` 产物体积达标', status: 'done', time: '0.1s' },
+        { title: '双皮肤渲染自检', desc: '正在核对 TCB S2 与 Native 四态对比度', status: 'active', time: '0.2s' },
+        { title: '写入插件目录', desc: '同步部署并更新本地清单', status: 'pending' },
+      ] },
+    ],
+    promptChips: ['生成方案对比卡', '渲染精选横滑轮播', '导出离线 HTML'],
+  };
+
+  let currentSpec = DEFAULT_SPEC;
+  try {
+    const raw = document.getElementById('tcbui-initial-spec')?.textContent?.trim();
+    if (raw && raw !== 'null') currentSpec = JSON.parse(raw);
+  } catch { /* ignore */ }
+
+  function showToast(msg) {
+    if (!toastEl) return;
+    toastEl.textContent = msg; toastEl.classList.add('is-show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('is-show'), 2200);
+  }
+  function el(tag, attrs, ...children) {
+    const node = document.createElement(tag);
+    if (attrs) {
+      for (const [k, v] of Object.entries(attrs)) {
+        if (v == null || v === false) continue;
+        if (k === 'class') node.className = v;
+        else if (k === 'text') node.textContent = String(v);
+        else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2), v);
+        else node.setAttribute(k, String(v));
+      }
+    }
+    for (const c of children) {
+      if (c == null || c === false) continue;
+      node.appendChild(typeof c === 'string' || typeof c === 'number' ? document.createTextNode(String(c)) : c);
+    }
+    return node;
+  }
+  function svgEl(tag, attrs) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) if (v != null) node.setAttribute(k, String(v));
+    return node;
+  }
+  function appendRichText(target, text) {
+    const str = String(text ?? ''); const re = /`([^`]+)`/g; let last = 0, m;
+    while ((m = re.exec(str)) !== null) {
+      if (m.index > last) target.appendChild(document.createTextNode(str.slice(last, m.index)));
+      target.appendChild(el('code', { class: 'tcb-inline-code', text: m[1] }));
+      last = re.lastIndex;
+    }
+    if (last < str.length) target.appendChild(document.createTextNode(str.slice(last)));
+    return target;
+  }
+  function splitValueUnit(rawVal, explicitUnit) {
+    const str = String(rawVal ?? '');
+    if (explicitUnit) return { num: str, unit: String(explicitUnit) };
+    const m = /^([¥$€£+\-]?[\d,]+(?:\.\d+)?)\s*(次|M|K|B|GB|MB|KB|ms|s|%|小时|天|个|条|份)?$/.exec(str.trim());
+    return (m && m[2]) ? { num: m[1], unit: m[2] } : { num: str, unit: '' };
+  }
+  const deltaBadgeClass = (t) => t === 'up' ? 'is-ok' : (t === 'down' ? 'is-danger' : 'is-flat');
+  function buildAreaSpark(values, colorVar, clsName, heightPx) {
+    const arr = Array.isArray(values) && values.length >= 2 ? values.map(Number) : [1, 2, 1.5, 3];
+    const min = Math.min(...arr), max = Math.max(...arr), span = max - min || 1;
+    const w = 160, h = heightPx || 36, padY = 5, gradId = `tcb_sp_${++sparkSeq}`, color = colorVar || 'var(--accent)';
+    const pts = arr.map((v, i) => ({ x: (i / (arr.length - 1)) * (w - 8) + 2, y: h - padY - ((v - min) / span) * (h - padY * 2) }));
+    const lineD = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+    const lastPt = pts[pts.length - 1];
+    const areaD = `${lineD} L${lastPt.x.toFixed(1)},${h} L${pts[0].x.toFixed(1)},${h} Z`;
+    const svg = svgEl('svg', { viewBox: `0 0 ${w} ${h}`, preserveAspectRatio: 'none', class: clsName || 'tcb-kpi-spark' });
+    const defs = svgEl('defs'), lg = svgEl('linearGradient', { id: gradId, x1: '0', y1: '0', x2: '0', y2: '1' });
+    lg.appendChild(svgEl('stop', { offset: '0%', 'stop-color': color, 'stop-opacity': '0.34' }));
+    lg.appendChild(svgEl('stop', { offset: '100%', 'stop-color': color, 'stop-opacity': '0.02' }));
+    defs.appendChild(lg); svg.appendChild(defs);
+    svg.appendChild(svgEl('path', { d: areaD, fill: `url(#${gradId})` }));
+    svg.appendChild(svgEl('path', { d: lineD, fill: 'none', stroke: color, 'stroke-width': '2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+    svg.appendChild(svgEl('circle', { cx: lastPt.x.toFixed(1), cy: lastPt.y.toFixed(1), r: '5', fill: color, 'fill-opacity': '0.28' }));
+    svg.appendChild(svgEl('circle', { cx: lastPt.x.toFixed(1), cy: lastPt.y.toFixed(1), r: '2.6', fill: color }));
+    return svg;
+  }
+  const postHost = (method, params) => { try { window.parent?.postMessage({ jsonrpc: '2.0', method, params }, '*'); } catch {} };
+  const postHostRequest = (id, method, params) => { try { window.parent?.postMessage({ jsonrpc: '2.0', id, method, params }, '*'); } catch {} };
+  function switchTheme(nextTheme, triggerEl) {
+    const normalized = nextTheme === 'light' ? 'light' : 'dark';
+    const motion = html.getAttribute('data-motion') || 'full';
+    const apply = () => { html.setAttribute('data-theme', normalized); render(); };
+    if (activeVt && typeof activeVt.skipTransition === 'function') { try { activeVt.skipTransition(); } catch {} activeVt = null; }
+    if (motion === 'off' || typeof document.startViewTransition !== 'function') { apply(); return; }
+    let x = window.innerWidth / 2, y = window.innerHeight / 2;
+    if (triggerEl && typeof triggerEl.getBoundingClientRect === 'function') { const r = triggerEl.getBoundingClientRect(); x = r.left + r.width / 2; y = r.top + r.height / 2; }
+    const maxR = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+    html.setAttribute('data-theme-switching', 'true');
+    const vt = document.startViewTransition(apply); activeVt = vt;
+    vt.ready.then(() => {
+      const anim = motion === 'subtle'
+        ? html.animate({ opacity: [0.65, 1] }, { duration: 220, easing: 'cubic-bezier(0.22,1,0.36,1)', pseudoElement: '::view-transition-new(root)' })
+        : html.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${maxR}px at ${x}px ${y}px)`] }, { duration: 340, easing: 'cubic-bezier(0.22,1,0.36,1)', pseudoElement: '::view-transition-new(root)' });
+      return anim.finished;
+    }).catch(() => {}).finally(() => { html.removeAttribute('data-theme-switching'); if (activeVt === vt) activeVt = null; });
+  }
+  function exportCurrentHtml() {
+    const clone = document.documentElement.cloneNode(true);
+    const specNode = clone.querySelector('#tcbui-initial-spec');
+    if (specNode) specNode.textContent = JSON.stringify(currentSpec);
+    const blob = new Blob(['<!doctype html>\n' + clone.outerHTML], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url;
+    a.download = `${(currentSpec.title || 'tcbui').replace(/[^\w\u4e00-\u9fa5-]+/g, '-').slice(0, 32) || 'tcbui'}.html`;
+    a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); showToast('已导出单文件离线 HTML');
+  }
+  function renderHero(b) {
+    const stats = Array.isArray(b.stats) && b.stats.length ? el('div', { class: 'tcb-hero-stats' }, ...b.stats.map((s) => el('div', { class: 'tcb-hero-stat' }, el('span', { text: s.label }), el('span', { text: s.value })))) : null;
+    const tags = Array.isArray(b.tags) && b.tags.length ? el('div', { class: 'tcb-chips', style: 'margin-top:8px' }, ...b.tags.map((t) => el('span', { class: 'tcb-badge', text: t }))) : null;
+    const valRow = b.value != null ? el('div', { class: 'tcb-hero-val-row' }, el('div', { class: 'tcb-hero-val', text: b.value }), b.delta ? el('span', { class: `tcb-badge ${deltaBadgeClass(b.trend)}`, text: b.delta }) : null) : null;
+    const spark = Array.isArray(b.spark) && b.spark.length >= 2 ? buildAreaSpark(b.spark, 'var(--accent)', 'tcb-hero-spark', 58) : null;
+    return el('section', { class: 'tcb-card tcb-hero-card' }, el('div', { class: 'tcb-hero' }, el('div', null, el('h2', { class: 'tcb-card-title', style: 'font-size:16.5px', text: (b.icon ? b.icon + ' ' : '') + (b.title || '') }), b.subtitle ? el('div', { class: 'tcb-subtitle', style: 'margin-top:3px', text: b.subtitle }) : null, valRow, tags, stats), spark || (b.meta ? el('div', { class: 'tcb-subtitle', text: b.meta }) : null)));
+  }
+  function renderKpi(b) {
+    const items = Array.isArray(b.items) ? b.items : [];
+    return el('section', { class: 'tcb-card' }, b.title ? el('div', { class: 'tcb-card-head' }, el('h3', { class: 'tcb-card-title', text: b.title })) : null,
+      el('div', { class: 'tcb-kpi-grid' }, ...items.map((it) => {
+        const parts = splitValueUnit(it.value, it.unit);
+        const colorVar = it.trend === 'down' ? 'var(--danger)' : (it.trend === 'up' ? 'var(--ok)' : 'var(--accent)');
+        return el('div', { class: 'tcb-kpi' }, el('div', { class: 'tcb-kpi-label', text: it.label }),
+          el('div', { class: 'tcb-kpi-main' }, el('span', { class: 'tcb-kpi-val', text: parts.num }), parts.unit ? el('span', { class: 'tcb-kpi-unit', text: parts.unit }) : null),
+          it.delta ? el('div', null, el('span', { class: `tcb-badge ${deltaBadgeClass(it.trend)}`, text: it.delta })) : null,
+          buildAreaSpark(it.spark || [1, 2, 1.8, 3], colorVar, 'tcb-kpi-spark', 34));
+      })));
+  }
+  function renderCarousel(b) {
+    const items = Array.isArray(b.items) ? b.items : [];
+    const track = el('div', { class: 'tcb-carousel-track' }, ...items.map((it) => {
+      const facts = Array.isArray(it.facts) && it.facts.length ? it.facts : [...(it.price ? [{ label: '参考价格', value: it.price }] : []), ...(Array.isArray(it.meta) ? it.meta.map((m, i) => ({ label: `要点 ${i + 1}`, value: m })) : [])];
+      const topLeft = [it.badge || '', it.rating != null ? `★ ${it.rating}` : ''].filter(Boolean).join(' · ');
+      return el('article', { class: 'tcb-carousel-item' },
+        topLeft ? el('div', { class: 'tcb-carousel-eyebrow' }, el('span', { text: topLeft })) : null,
+        el('div', { style: 'font-weight:700;font-size:14.5px;line-height:1.25', text: it.title }),
+        facts.length ? el('div', { class: 'tcb-carousel-facts' }, ...facts.map((f) => el('div', { class: 'tcb-fact-row' }, el('span', { text: f.label }), el('span', { text: f.value })))) : null,
+        it.subtitle ? appendRichText(el('div', { class: 'tcb-subtitle' }), it.subtitle) : null,
+        it.cta ? el('button', { type: 'button', class: 'tcb-btn is-primary', style: 'margin-top:auto', text: it.cta, onclick: () => { postHost('ui/message', { role: 'user', content: [{ type: 'text', text: `选择：${it.title}` }] }); showToast(`已选择：${it.title}`); } }) : null);
+    }));
+    return el('section', { class: 'tcb-card' },
+      el('div', { class: 'tcb-card-head' }, el('h3', { class: 'tcb-card-title', text: b.title || '精选推荐' }),
+        el('div', { style: 'display:flex;gap:6px' },
+          el('button', { type: 'button', class: 'tcb-circle-nav', 'aria-label': '上一页', text: '←', onclick: () => track.scrollBy({ left: -260, behavior: 'smooth' }) }),
+          el('button', { type: 'button', class: 'tcb-circle-nav', 'aria-label': '下一页', text: '→', onclick: () => track.scrollBy({ left: 260, behavior: 'smooth' }) }))),
+      el('div', { class: 'tcb-carousel-outer' }, track));
+  }
+  function renderComparison(b) {
+    const items = Array.isArray(b.items) ? b.items : [];
+    return el('section', { class: 'tcb-card' }, b.title ? el('div', { class: 'tcb-card-head' }, el('h3', { class: 'tcb-card-title', text: b.title })) : null,
+      el('div', { class: 'tcb-comp-grid' }, ...items.map((it, idx) => {
+        const accent = it.accent || ACCENT_CYCLE[idx % ACCENT_CYCLE.length];
+        return el('div', { class: 'tcb-comp-col' + (it.recommended ? ' is-rec' : '') },
+          it.eyebrow ? el('span', { class: 'tcb-eyebrow', text: it.eyebrow }) : null,
+          el('div', { style: 'display:flex;justify-content:space-between;align-items:center;gap:6px' }, el('h4', { class: `tcb-accent-title tcb-accent-${accent}`, text: it.name || it.title }), (it.badge || it.recommended) ? el('span', { class: 'tcb-badge' + (it.recommended ? ' is-ok' : ''), text: it.badge || '推荐' }) : null),
+          it.price ? el('div', { class: 'tcb-comp-price', text: it.price }) : null,
+          it.summary ? appendRichText(el('div', { class: 'tcb-subtitle' }), it.summary) : null,
+          el('ul', { class: 'tcb-comp-list' }, ...(Array.isArray(it.features) ? it.features.map((f) => appendRichText(el('li'), f)) : [])),
+          it.cta ? el('button', { type: 'button', class: 'tcb-btn' + (it.recommended ? ' is-primary' : ''), style: 'margin-top:auto', text: it.cta, onclick: () => { postHost('ui/message', { role: 'user', content: [{ type: 'text', text: `选择方案：${it.name || it.title}` }] }); showToast(`已选方案：${it.name || it.title}`); } }) : null);
+      })));
+  }
+  function renderCards(b) {
+    const items = Array.isArray(b.items) ? b.items : []; const isList = b.type === 'list' || b.layout === 'list';
+    return el('section', { class: 'tcb-card' }, b.title ? el('div', { class: 'tcb-card-head' }, el('h3', { class: 'tcb-card-title', text: b.title })) : null,
+      el('div', { class: isList ? 'tcb-list' : 'tcb-bento' }, ...items.map((it, idx) => {
+        const accent = it.accent || ACCENT_CYCLE[idx % ACCENT_CYCLE.length];
+        return el('div', { class: 'tcb-subcard' }, it.eyebrow ? el('span', { class: 'tcb-eyebrow', text: it.eyebrow }) : null,
+          el('div', { style: 'display:flex;justify-content:space-between;gap:6px;align-items:center' }, el('h4', { class: `tcb-accent-title tcb-accent-${accent}`, style: 'font-size:14.5px', text: it.title || String(it) }), it.badge ? el('span', { class: 'tcb-badge', text: it.badge }) : null),
+          it.desc ? appendRichText(el('div', { class: 'tcb-subtitle' }), it.desc) : null,
+          it.meta ? el('div', { class: 'tcb-subtitle tcb-num', text: it.meta }) : null);
+      })));
+  }
+  function renderChart(b) {
+    const data = Array.isArray(b.data) ? b.data : [], kind = b.kind || 'bar';
+    const colors = ['#60a5fa', '#57B87A', '#fb923c', '#ff859d', '#818cf8', '#22d3ee'];
+    const tip = el('div', { class: 'tcb-chart-tip' }), box = el('div', { class: 'tcb-chart-box' });
+    const showTip = (text, ev) => { const r = box.getBoundingClientRect(); tip.textContent = text; tip.style.left = Math.min(r.width - 110, Math.max(4, ev.clientX - r.left + 8)) + 'px'; tip.style.top = Math.max(4, ev.clientY - r.top - 28) + 'px'; tip.classList.add('is-show'); };
+    const hideTip = () => tip.classList.remove('is-show');
+    const w = 520, h = 180, svg = svgEl('svg', { viewBox: `0 0 ${w} ${h}`, class: 'tcb-chart-svg' }), maxV = Math.max(1, ...data.map((d) => Number(d.value) || 0));
+    if (kind === 'donut') {
+      const total = data.reduce((s, d) => s + Math.max(0, Number(d.value) || 0), 0) || 1, cx = 110, cy = 90, r = 60, circ = 2 * Math.PI * r; let offset = 0;
+      data.forEach((d, i) => {
+        const val = Math.max(0, Number(d.value) || 0), seg = (val / total) * circ;
+        const c = svgEl('circle', { cx, cy, r, fill: 'none', stroke: d.color || colors[i % colors.length], 'stroke-width': 22, 'stroke-dasharray': `${seg} ${circ}`, 'stroke-dashoffset': -offset, transform: `rotate(-90 ${cx} ${cy})` });
+        c.addEventListener('mousemove', (ev) => showTip(`${d.label}: ${val} (${((val / total) * 100).toFixed(1)}%)`, ev)); c.addEventListener('mouseleave', hideTip); svg.appendChild(c); offset += seg;
+        const ly = 36 + i * 22; svg.appendChild(svgEl('rect', { x: 215, y: ly - 9, width: 10, height: 10, rx: 3, fill: d.color || colors[i % colors.length] }));
+        const t = svgEl('text', { x: 232, y: ly, fill: 'var(--text)', 'font-size': 12 }); t.textContent = `${d.label} · ${val}`; svg.appendChild(t);
+      });
+    } else if (kind === 'line') {
+      const padL = 36, padR = 20, padT = 18, padB = 30, iw = w - padL - padR, ih = h - padT - padB;
+      const pts = data.map((d, i) => ({ x: padL + (data.length > 1 ? (i / (data.length - 1)) * iw : iw / 2), y: padT + ih - ((Number(d.value) || 0) / maxV) * ih, d }));
+      svg.appendChild(svgEl('path', { d: pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' '), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2.5, class: 'tcb-line-path', style: `--len:${w * 1.5}` }));
+      pts.forEach((p) => { const dot = svgEl('circle', { cx: p.x, cy: p.y, r: 4.5, fill: 'var(--accent)' }); dot.addEventListener('mousemove', (ev) => showTip(`${p.d.label}: ${p.d.value}`, ev)); dot.addEventListener('mouseleave', hideTip); svg.appendChild(dot); const t = svgEl('text', { x: p.x, y: h - 10, 'text-anchor': 'middle', fill: 'var(--muted)', 'font-size': 11 }); t.textContent = p.d.label; svg.appendChild(t); });
+    } else {
+      const padL = 24, padR = 20, padT = 18, padB = 30, iw = w - padL - padR, ih = h - padT - padB, bw = Math.max(18, iw / Math.max(1, data.length) * 0.62), step = iw / Math.max(1, data.length);
+      data.forEach((d, i) => { const val = Math.max(0, Number(d.value) || 0), bh = (val / maxV) * ih, x = padL + i * step + (step - bw) / 2, y = padT + ih - bh; const rect = svgEl('rect', { x, y, width: bw, height: Math.max(2, bh), rx: 6, fill: d.color || colors[i % colors.length] }); rect.addEventListener('mousemove', (ev) => showTip(`${d.label}: ${val}`, ev)); rect.addEventListener('mouseleave', hideTip); svg.appendChild(rect); const t = svgEl('text', { x: x + bw / 2, y: h - 10, 'text-anchor': 'middle', fill: 'var(--muted)', 'font-size': 11 }); t.textContent = d.label; svg.appendChild(t); });
+    }
+    box.append(svg, tip);
+    return el('section', { class: 'tcb-card' }, b.title ? el('div', { class: 'tcb-card-head' }, el('h3', { class: 'tcb-card-title', text: b.title })) : null, box);
+  }
+  function renderTable(b) {
+    const cols = Array.isArray(b.columns) ? b.columns : [], rawRows = Array.isArray(b.rows) ? b.rows : [];
+    let query = '', sortCol = -1, sortAsc = true; const tbody = el('tbody');
+    const drawRows = () => {
+      while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
+      let rows = rawRows.filter((r) => !query || r.some((c) => String(c).toLowerCase().includes(query)));
+      if (sortCol >= 0) rows = [...rows].sort((a, z) => { const av = a[sortCol], zv = z[sortCol], an = Number(av), zn = Number(zv); const cmp = (!Number.isNaN(an) && !Number.isNaN(zn)) ? an - zn : String(av).localeCompare(String(zv)); return sortAsc ? cmp : -cmp; });
+      rows.forEach((r) => tbody.appendChild(el('tr', null, ...r.map((cell, ci) => el('td', null, ci === b.statusCol ? el('span', { class: 'tcb-badge is-ok', text: cell }) : String(cell))))));
+    };
+    const thead = el('thead', null, el('tr', null, ...cols.map((c, ci) => el('th', { text: c, onclick: () => { if (sortCol === ci) sortAsc = !sortAsc; else { sortCol = ci; sortAsc = true; } drawRows(); } }))));
+    drawRows();
+    const searchInput = b.searchable !== false ? el('input', { class: 'tcb-input', placeholder: '搜索过滤…', style: 'max-width:190px', oninput: (ev) => { query = String(ev.target.value || '').trim().toLowerCase(); drawRows(); } }) : null;
+    return el('section', { class: 'tcb-card' }, el('div', { class: 'tcb-card-head' }, el('h3', { class: 'tcb-card-title', text: b.title || '数据表' }), searchInput), el('div', { class: 'tcb-table-wrap' }, el('table', { class: 'tcb-table' }, thead, tbody)));
+  }
+  function renderForm(b) {
+    const fields = Array.isArray(b.fields) ? b.fields : [], values = {}, grid = el('div', { class: 'tcb-form-grid' });
+    fields.forEach((f) => {
+      values[f.id] = f.value ?? (f.kind === 'checkbox' || f.kind === 'toggle' ? false : '');
+      let input;
+      if (f.kind === 'select') input = el('select', { class: 'tcb-input', onchange: (e) => { values[f.id] = e.target.value; } }, ...(Array.isArray(f.options) ? f.options.map((o) => el('option', { value: o, text: o, selected: o === f.value })) : []));
+      else if (f.kind === 'checkbox' || f.kind === 'toggle') input = el('input', { type: 'checkbox', checked: Boolean(f.value), onchange: (e) => { values[f.id] = e.target.checked; } });
+      else if (f.kind === 'range') { const lbl = el('span', { class: 'tcb-num', text: String(f.value ?? f.min ?? 0) }); input = el('div', { style: 'display:flex;align-items:center;gap:8px' }, el('input', { type: 'range', min: f.min ?? 0, max: f.max ?? 100, step: f.step ?? 1, value: f.value ?? f.min ?? 0, oninput: (e) => { values[f.id] = Number(e.target.value); lbl.textContent = e.target.value; } }), lbl); }
+      else input = el('input', { class: 'tcb-input', type: 'text', value: f.value || '', placeholder: f.placeholder || '', oninput: (e) => { values[f.id] = e.target.value; } });
+      grid.appendChild(el('div', { class: 'tcb-field' }, el('label', { text: f.label || f.id }), input));
+    });
+    const out = el('pre', { class: 'tcb-subtitle tcb-num', style: 'display:none;margin:10px 0 0;padding:8px;border-radius:8px;background:var(--input-bg);overflow:auto' });
+    return el('section', { class: 'tcb-card' }, b.title ? el('div', { class: 'tcb-card-head' }, el('h3', { class: 'tcb-card-title', text: b.title })) : null, grid,
+      el('div', { style: 'margin-top:10px;display:flex;gap:8px' }, el('button', { type: 'button', class: 'tcb-btn is-primary', text: b.submitLabel || '提交并复制结果', onclick: () => { const json = JSON.stringify(values, null, 2); out.textContent = json; out.style.display = 'block'; navigator.clipboard?.writeText(json).catch(() => {}); postHost('ui/update-model-context', { content: [{ type: 'text', text: json }] }); showToast('已生成并复制 JSON 结果'); } })), out);
+  }
+  function renderApproval(b) {
+    const riskCls = b.risk === 'high' ? 'is-danger' : (b.risk === 'medium' ? 'is-warn' : 'is-ok');
+    const stateBadge = el('span', { class: `tcb-badge ${riskCls}`, text: `风险：${b.risk || 'low'}` }), statusText = el('span', { class: 'tcb-subtitle', text: '等待确认' });
+    const btnOk = el('button', { type: 'button', class: 'tcb-btn is-primary', text: b.approveLabel || '确认执行' }), btnNo = el('button', { type: 'button', class: 'tcb-btn is-danger', text: b.rejectLabel || '拒绝' });
+    btnOk.addEventListener('click', () => { stateBadge.className = 'tcb-badge is-ok'; stateBadge.textContent = '已批准'; statusText.textContent = '操作已确认'; btnOk.disabled = true; btnNo.disabled = true; postHost('ui/message', { role: 'user', content: [{ type: 'text', text: `已批准：${b.title}` }] }); showToast('已批准操作'); });
+    btnNo.addEventListener('click', () => { stateBadge.className = 'tcb-badge is-danger'; stateBadge.textContent = '已拒绝'; statusText.textContent = '已取消执行'; btnOk.disabled = true; btnNo.disabled = true; postHost('ui/message', { role: 'user', content: [{ type: 'text', text: `已拒绝：${b.title}` }] }); showToast('已拒绝操作'); });
+    return el('section', { class: 'tcb-card' }, el('div', { class: 'tcb-card-head' }, el('h3', { class: 'tcb-card-title', text: b.title || '操作审批' }), stateBadge), appendRichText(el('div', { style: 'font-size:13px' }), b.summary || ''), Array.isArray(b.details) && b.details.length ? el('ul', { class: 'tcb-approval-details' }, ...b.details.map((d) => appendRichText(el('li'), d))) : null, el('div', { class: 'tcb-approval-actions' }, btnOk, btnNo, statusText));
+  }
+  function renderTimeline(b) {
+    const steps = Array.isArray(b.steps) ? b.steps : [];
+    const list = el('div', { class: 'tcb-timeline' }, ...steps.map((s, idx) => {
+      const st = s.status === 'done' ? 'done' : (s.status === 'active' ? 'active' : 'pending');
+      return el('div', { class: `tcb-step is-${st}` },
+        el('div', { class: 'tcb-step-rail' }, el('span', { class: 'tcb-step-node', text: st === 'done' ? '✓' : String(idx + 1) }), el('span', { class: 'tcb-step-line' })),
+        el('div', { class: 'tcb-step-body' }, el('div', { class: 'tcb-step-title', text: s.title + (s.time ? ` · ${s.time}` : '') }), s.desc ? appendRichText(el('div', { class: 'tcb-subtitle', style: 'margin-top:2px' }), s.desc) : null));
+    }));
+    let collapsed = false;
+    const toggle = b.collapsible !== false ? el('button', { type: 'button', class: 'tcb-btn', text: '折叠', onclick: (e) => { collapsed = !collapsed; list.style.display = collapsed ? 'none' : 'flex'; e.target.textContent = collapsed ? '展开' : '折叠'; } }) : null;
+    return el('section', { class: 'tcb-card' }, el('div', { class: 'tcb-card-head' }, el('h3', { class: 'tcb-card-title', text: b.title || '执行步骤' }), toggle), list);
+  }
+  function renderBlock(b) {
+    if (!b || typeof b !== 'object') return null;
+    switch (b.type) {
+      case 'hero': case 'weather': return renderHero(b);
+      case 'kpi': case 'metrics': return renderKpi(b);
+      case 'carousel': return renderCarousel(b);
+      case 'comparison': return renderComparison(b);
+      case 'chart': return renderChart(b);
+      case 'table': return renderTable(b);
+      case 'form': return renderForm(b);
+      case 'approval': return renderApproval(b);
+      case 'timeline': case 'thinking': return renderTimeline(b);
+      case 'list': case 'cards': return renderCards(b);
+      default: return renderCards({ title: b.type, items: [{ title: b.title || '未知组件', desc: JSON.stringify(b).slice(0, 120) }] });
+    }
+  }
+  function render() {
+    while (app.firstChild) app.removeChild(app.firstChild);
+    const style = html.getAttribute('data-style') || 'tcb', theme = html.getAttribute('data-theme') || 'dark', display = html.getAttribute('data-display') || 'inline';
+    app.appendChild(el('header', { class: 'tcb-topbar' },
+      el('div', { class: 'tcb-brand' }, el('h1', { class: 'tcb-title', text: currentSpec.title || 'TCBUI' }), currentSpec.badge ? el('span', { class: 'tcb-badge', text: currentSpec.badge }) : null),
+      el('div', { class: 'tcb-controls' },
+        el('div', { class: 'tcb-seg', role: 'group', 'aria-label': '皮肤切换' },
+          el('button', { type: 'button', class: 'tcb-seg-btn' + (style === 'tcb' ? ' is-active' : ''), text: 'TCB S2', onclick: () => { html.setAttribute('data-style', 'tcb'); render(); } }),
+          el('button', { type: 'button', class: 'tcb-seg-btn' + (style === 'native' ? ' is-active' : ''), text: 'Native', onclick: () => { html.setAttribute('data-style', 'native'); render(); } })),
+        el('button', { type: 'button', class: 'tcb-btn', text: theme === 'dark' ? '亮色' : '暗色', onclick: (ev) => switchTheme(theme === 'dark' ? 'light' : 'dark', ev.currentTarget) }),
+        el('button', { type: 'button', class: 'tcb-btn', text: display === 'expanded' ? '收起' : '展开', onclick: () => { html.setAttribute('data-display', display === 'expanded' ? 'inline' : 'expanded'); render(); } }),
+        el('button', { type: 'button', class: 'tcb-btn', text: '导出 HTML', onclick: exportCurrentHtml }))));
+    if (currentSpec.subtitle) app.appendChild(appendRichText(el('div', { class: 'tcb-subtitle', style: 'padding:0 4px' }), currentSpec.subtitle));
+    (Array.isArray(currentSpec.blocks) ? currentSpec.blocks : []).forEach((b) => { const n = renderBlock(b); if (n) app.appendChild(n); });
+    if (Array.isArray(currentSpec.promptChips) && currentSpec.promptChips.length) {
+      app.appendChild(el('div', { class: 'tcb-chips', style: 'margin-top:4px' }, ...currentSpec.promptChips.map((chip) => el('button', { type: 'button', class: 'tcb-chip', text: chip, onclick: () => { navigator.clipboard?.writeText(chip).catch(() => {}); postHost('ui/message', { role: 'user', content: [{ type: 'text', text: chip }] }); showToast(`已复制跟进建议：${chip}`); } }))));
+    }
+  }
+  const INIT_REQ_ID = 1;
+  window.addEventListener('message', (ev) => {
+    const msg = ev.data;
+    if (!msg || typeof msg !== 'object') return;
+    if (msg.id === INIT_REQ_ID && msg.result) {
+      postHost('ui/notifications/initialized', {});
+      const hc = msg.result.hostContext;
+      if (hc && (hc.theme === 'dark' || hc.theme === 'light')) html.setAttribute('data-theme', hc.theme);
+      render(); return;
+    }
+    if (msg.method === 'ping') { try { window.parent?.postMessage({ jsonrpc: '2.0', id: msg.id, result: {} }, '*'); } catch {} return; }
+    if (msg.method === 'ui/notifications/host-context-changed') {
+      const p = msg.params || {};
+      if (p.theme === 'dark' || p.theme === 'light') html.setAttribute('data-theme', p.theme);
+      if (p.mood) html.setAttribute('data-mood', p.mood);
+      render(); return;
+    }
+    if (msg.method === 'ui/notifications/tool-input') {
+      const args = msg.params?.arguments || {};
+      if (args.spec) { currentSpec = args.spec; if (args.style === 'tcb' || args.style === 'native') html.setAttribute('data-style', args.style); if (args.theme === 'dark' || args.theme === 'light') html.setAttribute('data-theme', args.theme); if (args.mood) html.setAttribute('data-mood', args.mood); render(); }
+      return;
+    }
+    if (msg.method === 'ui/notifications/tool-result' && msg.params?.structuredContent?.spec) {
+      const sc = msg.params.structuredContent; currentSpec = sc.spec;
+      if (sc.style === 'tcb' || sc.style === 'native') html.setAttribute('data-style', sc.style);
+      if (sc.theme === 'dark' || sc.theme === 'light') html.setAttribute('data-theme', sc.theme);
+      if (sc.mood) html.setAttribute('data-mood', sc.mood);
+      if (sc.displayMode === 'inline' || sc.displayMode === 'expanded') html.setAttribute('data-display', sc.displayMode);
+      render();
+    }
+  });
+  postHostRequest(INIT_REQ_ID, 'ui/initialize', { appInfo: { name: 'tcbui', version: '1.0.0' }, protocolVersion: '2026-01-26', appCapabilities: {} });
+  if (typeof ResizeObserver === 'function') {
+    const ro = new ResizeObserver(() => postHost('ui/notifications/size-changed', { width: Math.ceil(document.documentElement.scrollWidth), height: Math.ceil(document.documentElement.scrollHeight) }));
+    ro.observe(app);
+  }
+  window.tcbuiRender = (spec, opts = {}) => { if (spec) currentSpec = spec; if (opts.style) html.setAttribute('data-style', opts.style); if (opts.theme === 'dark' || opts.theme === 'light') html.setAttribute('data-theme', opts.theme); if (opts.mood) html.setAttribute('data-mood', opts.mood); if (opts.displayMode) html.setAttribute('data-display', opts.displayMode); render(); };
+  render();
+})();
+</script>
+</body>
+</html>
