@@ -5,11 +5,14 @@
   const toastEl = document.getElementById('tcbui-toast');
   const ACCENT_CYCLE = ['indigo', 'emerald', 'amber'];
   let toastTimer = null, activeVt = null, sparkSeq = 0;
+  let topbarRefs = null;
+  const SAFE_IMG_RE = /^(https:\/\/|data:image\/(png|jpeg|webp|gif);base64,)/i;
+  const isSafeImageUrl = (u) => typeof u === 'string' && SAFE_IMG_RE.test(u.trim());
 
   const DEFAULT_SPEC = {
     title: 'TCBUI 智能交互界面',
     subtitle: 'TCB Style S2 / Native 双皮肤四态 · SEP-1865 双向握手',
-    badge: 'v1.0.0',
+    badge: 'v1.0.1',
     blocks: [
       { type: 'hero', title: '本月云端算力支出', subtitle: '较上月优化了空闲实例调度与缓存命中率', value: '¥684.50', delta: '环比 -14.2%', trend: 'up', spark: [820, 790, 745, 760, 710, 684.5], stats: [{ label: '调用次数', value: '3315次' }, { label: 'P95 延迟', value: '1.24s' }, { label: '缓存命中', value: '74.2%' }] },
       { type: 'kpi', title: '核心指标总览', items: [
@@ -62,14 +65,43 @@
     return node;
   }
   function appendRichText(target, text) {
-    const str = String(text ?? ''); const re = /`([^`]+)`/g; let last = 0, m;
+    const str = String(text ?? ''); const re = /`([^`]+)`|\*\*([^*]+)\*\*/g; let last = 0, m;
     while ((m = re.exec(str)) !== null) {
       if (m.index > last) target.appendChild(document.createTextNode(str.slice(last, m.index)));
-      target.appendChild(el('code', { class: 'tcb-inline-code', text: m[1] }));
+      if (m[1] !== undefined) target.appendChild(el('code', { class: 'tcb-inline-code', text: m[1] }));
+      else target.appendChild(el('strong', { text: m[2] }));
       last = re.lastIndex;
     }
     if (last < str.length) target.appendChild(document.createTextNode(str.slice(last)));
     return target;
+  }
+  function createSafeImage(src, alt, cls) {
+    if (!isSafeImageUrl(src)) return null;
+    const img = el('img', { src: src.trim(), alt: alt || '', class: cls, loading: 'lazy', decoding: 'async', referrerpolicy: 'no-referrer' });
+    img.addEventListener('error', () => { img.style.display = 'none'; });
+    return img;
+  }
+  function normalizeOpt(o) {
+    return (o && typeof o === 'object') ? { label: String(o.label ?? o.value ?? ''), value: String(o.value ?? o.label ?? '') } : { label: String(o), value: String(o) };
+  }
+  function reportSize(force) {
+    const w = Math.ceil(document.documentElement.scrollWidth || 0);
+    const h = Math.ceil(document.documentElement.scrollHeight || 0);
+    if (force || (w > 0 && h > 0)) postHost('ui/notifications/size-changed', { width: w, height: h });
+  }
+  function emitAction(action, payload) {
+    postHost('ui/message', { role: 'user', content: [{ type: 'text', text: payload?.text || payload?.label || String(action) }] });
+    postHost('ui/update-model-context', { content: [{ type: 'text', text: JSON.stringify({ action, ...(payload || {}) }) }] });
+  }
+  function syncTopbarState() {
+    if (!topbarRefs) return;
+    const style = html.getAttribute('data-style') || 'tcb';
+    const theme = html.getAttribute('data-theme') || 'dark';
+    const display = html.getAttribute('data-display') || 'inline';
+    topbarRefs.btnTcb.className = 'tcb-seg-btn' + (style === 'tcb' ? ' is-active' : '');
+    topbarRefs.btnNative.className = 'tcb-seg-btn' + (style === 'native' ? ' is-active' : '');
+    topbarRefs.btnTheme.textContent = theme === 'dark' ? '亮色' : '暗色';
+    topbarRefs.btnDisplay.textContent = display === 'expanded' ? '收起' : '展开';
   }
   function splitValueUnit(rawVal, explicitUnit) {
     const str = String(rawVal ?? '');
@@ -102,7 +134,7 @@
   function switchTheme(nextTheme, triggerEl) {
     const normalized = nextTheme === 'light' ? 'light' : 'dark';
     const motion = html.getAttribute('data-motion') || 'full';
-    const apply = () => { html.setAttribute('data-theme', normalized); render(); };
+    const apply = () => { html.setAttribute('data-theme', normalized); syncTopbarState(); };
     if (activeVt && typeof activeVt.skipTransition === 'function') { try { activeVt.skipTransition(); } catch {} activeVt = null; }
     if (motion === 'off' || typeof document.startViewTransition !== 'function') { apply(); return; }
     let x = window.innerWidth / 2, y = window.innerHeight / 2;
@@ -132,7 +164,10 @@
     const tags = Array.isArray(b.tags) && b.tags.length ? el('div', { class: 'tcb-chips', style: 'margin-top:8px' }, ...b.tags.map((t) => el('span', { class: 'tcb-badge', text: t }))) : null;
     const valRow = b.value != null ? el('div', { class: 'tcb-hero-val-row' }, el('div', { class: 'tcb-hero-val', text: b.value }), b.delta ? el('span', { class: `tcb-badge ${deltaBadgeClass(b.trend)}`, text: b.delta }) : null) : null;
     const spark = Array.isArray(b.spark) && b.spark.length >= 2 ? buildAreaSpark(b.spark, 'var(--accent)', 'tcb-hero-spark', 58) : null;
-    return el('section', { class: 'tcb-card tcb-hero-card' }, el('div', { class: 'tcb-hero' }, el('div', null, el('h2', { class: 'tcb-card-title', style: 'font-size:16.5px', text: (b.icon ? b.icon + ' ' : '') + (b.title || '') }), b.subtitle ? el('div', { class: 'tcb-subtitle', style: 'margin-top:3px', text: b.subtitle }) : null, valRow, tags, stats), spark || (b.meta ? el('div', { class: 'tcb-subtitle', text: b.meta }) : null)));
+    const avatar = createSafeImage(b.avatar, b.title, 'tcb-avatar');
+    const heroImg = createSafeImage(b.image, b.title, 'tcb-media-img');
+    const titleLine = el('div', { style: 'display:flex;align-items:center;gap:10px' }, avatar, el('div', null, el('h2', { class: 'tcb-card-title', style: 'font-size:16.5px', text: (b.icon ? b.icon + ' ' : '') + (b.title || '') }), b.subtitle ? appendRichText(el('div', { class: 'tcb-subtitle', style: 'margin-top:3px' }), b.subtitle) : null));
+    return el('section', { class: 'tcb-card tcb-hero-card' }, heroImg ? el('div', { style: 'margin-bottom:10px' }, heroImg) : null, el('div', { class: 'tcb-hero' }, el('div', null, titleLine, valRow, tags, stats), spark || (b.meta ? el('div', { class: 'tcb-subtitle', text: b.meta }) : null)));
   }
   function renderKpi(b) {
     const items = Array.isArray(b.items) ? b.items : [];
@@ -140,18 +175,24 @@
       el('div', { class: 'tcb-kpi-grid' }, ...items.map((it) => {
         const parts = splitValueUnit(it.value, it.unit);
         const colorVar = it.trend === 'down' ? 'var(--danger)' : (it.trend === 'up' ? 'var(--ok)' : 'var(--accent)');
-        return el('div', { class: 'tcb-kpi' }, el('div', { class: 'tcb-kpi-label', text: it.label }),
+        const hasSpark = Array.isArray(it.spark) && it.spark.length >= 2;
+        return el('div', { class: 'tcb-kpi', style: hasSpark ? null : 'padding-bottom:12px' }, el('div', { class: 'tcb-kpi-label', text: it.label }),
           el('div', { class: 'tcb-kpi-main' }, el('span', { class: 'tcb-kpi-val', text: parts.num }), parts.unit ? el('span', { class: 'tcb-kpi-unit', text: parts.unit }) : null),
           it.delta ? el('div', null, el('span', { class: `tcb-badge ${deltaBadgeClass(it.trend)}`, text: it.delta })) : null,
-          buildAreaSpark(it.spark || [1, 2, 1.8, 3], colorVar, 'tcb-kpi-spark', 34));
+          hasSpark ? buildAreaSpark(it.spark, colorVar, 'tcb-kpi-spark', 34) : null);
       })));
   }
   function renderCarousel(b) {
     const items = Array.isArray(b.items) ? b.items : [];
+    if (!items.length) {
+      return el('section', { class: 'tcb-card' }, b.title ? el('div', { class: 'tcb-card-head' }, el('h3', { class: 'tcb-card-title', text: b.title })) : null, el('div', { class: 'tcb-empty', text: '暂无可展示卡片' }));
+    }
     const track = el('div', { class: 'tcb-carousel-track' }, ...items.map((it) => {
       const facts = Array.isArray(it.facts) && it.facts.length ? it.facts : [...(it.price ? [{ label: '参考价格', value: it.price }] : []), ...(Array.isArray(it.meta) ? it.meta.map((m, i) => ({ label: `要点 ${i + 1}`, value: m })) : [])];
       const topLeft = [it.badge || '', it.rating != null ? `★ ${it.rating}` : ''].filter(Boolean).join(' · ');
+      const coverImg = createSafeImage(it.image, it.title, 'tcb-media-img');
       return el('article', { class: 'tcb-carousel-item' },
+        coverImg,
         topLeft ? el('div', { class: 'tcb-carousel-eyebrow' }, el('span', { text: topLeft })) : null,
         el('div', { style: 'font-weight:700;font-size:14.5px;line-height:1.25', text: it.title }),
         facts.length ? el('div', { class: 'tcb-carousel-facts' }, ...facts.map((f) => el('div', { class: 'tcb-fact-row' }, el('span', { text: f.label }), el('span', { text: f.value })))) : null,
@@ -181,11 +222,18 @@
   }
   function renderCards(b) {
     const items = Array.isArray(b.items) ? b.items : []; const isList = b.type === 'list' || b.layout === 'list';
+    if (!items.length) {
+      return el('section', { class: 'tcb-card' }, b.title ? el('div', { class: 'tcb-card-head' }, el('h3', { class: 'tcb-card-title', text: b.title })) : null, el('div', { class: 'tcb-empty', text: '暂无条目' }));
+    }
     return el('section', { class: 'tcb-card' }, b.title ? el('div', { class: 'tcb-card-head' }, el('h3', { class: 'tcb-card-title', text: b.title })) : null,
       el('div', { class: isList ? 'tcb-list' : 'tcb-bento' }, ...items.map((it, idx) => {
         const accent = it.accent || ACCENT_CYCLE[idx % ACCENT_CYCLE.length];
-        return el('div', { class: 'tcb-subcard' }, it.eyebrow ? el('span', { class: 'tcb-eyebrow', text: it.eyebrow }) : null,
-          el('div', { style: 'display:flex;justify-content:space-between;gap:6px;align-items:center' }, el('h4', { class: `tcb-accent-title tcb-accent-${accent}`, style: 'font-size:14.5px', text: it.title || String(it) }), it.badge ? el('span', { class: 'tcb-badge', text: it.badge }) : null),
+        const avatar = createSafeImage(it.avatar, it.title, 'tcb-avatar');
+        const cover = createSafeImage(it.image, it.title, 'tcb-media-img');
+        return el('div', { class: 'tcb-subcard' }, cover, it.eyebrow ? el('span', { class: 'tcb-eyebrow', text: it.eyebrow }) : null,
+          el('div', { style: 'display:flex;justify-content:space-between;gap:8px;align-items:center' },
+            el('div', { style: 'display:flex;align-items:center;gap:8px;min-width:0' }, avatar, el('h4', { class: `tcb-accent-title tcb-accent-${accent}`, style: 'font-size:14.5px', text: it.title || String(it) })),
+            it.badge ? el('span', { class: 'tcb-badge', text: it.badge }) : null),
           it.desc ? appendRichText(el('div', { class: 'tcb-subtitle' }), it.desc) : null,
           it.meta ? el('div', { class: 'tcb-subtitle tcb-num', text: it.meta }) : null);
       })));
@@ -225,6 +273,10 @@
       while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
       let rows = rawRows.filter((r) => !query || r.some((c) => String(c).toLowerCase().includes(query)));
       if (sortCol >= 0) rows = [...rows].sort((a, z) => { const av = a[sortCol], zv = z[sortCol], an = Number(av), zn = Number(zv); const cmp = (!Number.isNaN(an) && !Number.isNaN(zn)) ? an - zn : String(av).localeCompare(String(zv)); return sortAsc ? cmp : -cmp; });
+      if (!rows.length) {
+        tbody.appendChild(el('tr', null, el('td', { colspan: String(Math.max(1, cols.length)), class: 'tcb-empty', text: query ? '未找到匹配记录' : '暂无数据' })));
+        return;
+      }
       rows.forEach((r) => tbody.appendChild(el('tr', null, ...r.map((cell, ci) => el('td', null, ci === b.statusCol ? el('span', { class: 'tcb-badge is-ok', text: cell }) : String(cell))))));
     };
     const thead = el('thead', null, el('tr', null, ...cols.map((c, ci) => el('th', { text: c, onclick: () => { if (sortCol === ci) sortAsc = !sortAsc; else { sortCol = ci; sortAsc = true; } drawRows(); } }))));
@@ -235,17 +287,112 @@
   function renderForm(b) {
     const fields = Array.isArray(b.fields) ? b.fields : [], values = {}, grid = el('div', { class: 'tcb-form-grid' });
     fields.forEach((f) => {
-      values[f.id] = f.value ?? (f.kind === 'checkbox' || f.kind === 'toggle' ? false : '');
+      const opts = Array.isArray(f.options) ? f.options.map(normalizeOpt) : [];
+      values[f.id] = f.value ?? (f.kind === 'checkbox' || f.kind === 'toggle' ? (opts.length ? [] : false) : (f.kind === 'tags' ? [] : ''));
       let input;
-      if (f.kind === 'select') input = el('select', { class: 'tcb-input', onchange: (e) => { values[f.id] = e.target.value; } }, ...(Array.isArray(f.options) ? f.options.map((o) => el('option', { value: o, text: o, selected: o === f.value })) : []));
-      else if (f.kind === 'checkbox' || f.kind === 'toggle') input = el('input', { type: 'checkbox', checked: Boolean(f.value), onchange: (e) => { values[f.id] = e.target.checked; } });
-      else if (f.kind === 'range') { const lbl = el('span', { class: 'tcb-num', text: String(f.value ?? f.min ?? 0) }); input = el('div', { style: 'display:flex;align-items:center;gap:8px' }, el('input', { type: 'range', min: f.min ?? 0, max: f.max ?? 100, step: f.step ?? 1, value: f.value ?? f.min ?? 0, oninput: (e) => { values[f.id] = Number(e.target.value); lbl.textContent = e.target.value; } }), lbl); }
-      else input = el('input', { class: 'tcb-input', type: 'text', value: f.value || '', placeholder: f.placeholder || '', oninput: (e) => { values[f.id] = e.target.value; } });
-      grid.appendChild(el('div', { class: 'tcb-field' }, el('label', { text: f.label || f.id }), input));
+      if (f.kind === 'select') {
+        input = el('select', { class: 'tcb-input', onchange: (e) => { values[f.id] = e.target.value; } },
+          ...opts.map((o) => el('option', { value: o.value, text: o.label, selected: o.value === String(values[f.id]) })));
+      } else if (f.kind === 'radio') {
+        input = el('div', { class: 'tcb-radio-row' }, ...opts.map((o) =>
+          el('label', { class: 'tcb-radio-opt' },
+            el('input', { type: 'radio', name: f.id, value: o.value, checked: o.value === String(values[f.id]), onchange: () => { values[f.id] = o.value; } }),
+            el('span', { text: o.label }))));
+      } else if (f.kind === 'checkbox' && opts.length) {
+        const picked = new Set(Array.isArray(values[f.id]) ? values[f.id].map(String) : []);
+        values[f.id] = [...picked];
+        input = el('div', { class: 'tcb-radio-row' }, ...opts.map((o) =>
+          el('label', { class: 'tcb-radio-opt' },
+            el('input', { type: 'checkbox', value: o.value, checked: picked.has(o.value), onchange: (e) => { if (e.target.checked) picked.add(o.value); else picked.delete(o.value); values[f.id] = [...picked]; } }),
+            el('span', { text: o.label }))));
+      } else if (f.kind === 'checkbox' || f.kind === 'toggle') {
+        input = el('input', { type: 'checkbox', checked: Boolean(f.value), onchange: (e) => { values[f.id] = e.target.checked; } });
+      } else if (f.kind === 'textarea') {
+        input = el('textarea', { class: 'tcb-input tcb-textarea', placeholder: f.placeholder || '', text: String(f.value || ''), oninput: (e) => { values[f.id] = e.target.value; } });
+      } else if (f.kind === 'number') {
+        input = el('input', { class: 'tcb-input tcb-num', type: 'number', min: f.min, max: f.max, step: f.step, value: f.value ?? '', placeholder: f.placeholder || '', oninput: (e) => { values[f.id] = e.target.value === '' ? '' : Number(e.target.value); } });
+      } else if (f.kind === 'date') {
+        input = el('input', { class: 'tcb-input tcb-num', type: 'date', value: f.value || '', onchange: (e) => { values[f.id] = e.target.value; } });
+      } else if (f.kind === 'tags') {
+        const tags = Array.isArray(f.value) ? f.value.map(String) : [];
+        values[f.id] = tags;
+        const box = el('div', { class: 'tcb-tags-box' });
+        const ti = el('input', { class: 'tcb-tags-input', type: 'text', placeholder: f.placeholder || '回车添加标签…' });
+        const drawTags = () => {
+          while (box.firstChild) box.removeChild(box.firstChild);
+          tags.forEach((tg, i) => box.appendChild(el('span', { class: 'tcb-tag-chip' }, el('span', { text: tg }), el('button', { type: 'button', text: '×', onclick: () => { tags.splice(i, 1); drawTags(); } }))));
+          box.appendChild(ti);
+        };
+        ti.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            const v = String(ti.value || '').trim();
+            if (v && !tags.includes(v)) { tags.push(v); ti.value = ''; drawTags(); }
+          }
+        });
+        drawTags();
+        input = box;
+      } else if (f.kind === 'range') {
+        const lbl = el('span', { class: 'tcb-num', text: String(f.value ?? f.min ?? 0) });
+        input = el('div', { style: 'display:flex;align-items:center;gap:8px' }, el('input', { type: 'range', min: f.min ?? 0, max: f.max ?? 100, step: f.step ?? 1, value: f.value ?? f.min ?? 0, oninput: (e) => { values[f.id] = Number(e.target.value); lbl.textContent = e.target.value; } }), lbl);
+      } else {
+        input = el('input', { class: 'tcb-input', type: 'text', value: f.value || '', placeholder: f.placeholder || '', oninput: (e) => { values[f.id] = e.target.value; } });
+      }
+      grid.appendChild(el('div', { class: 'tcb-field', style: f.kind === 'textarea' || f.kind === 'tags' ? 'grid-column:1 / -1' : null }, el('label', { text: f.label || f.id }), input));
     });
     const out = el('pre', { class: 'tcb-subtitle tcb-num', style: 'display:none;margin:10px 0 0;padding:8px;border-radius:8px;background:var(--input-bg);overflow:auto' });
     return el('section', { class: 'tcb-card' }, b.title ? el('div', { class: 'tcb-card-head' }, el('h3', { class: 'tcb-card-title', text: b.title })) : null, grid,
       el('div', { style: 'margin-top:10px;display:flex;gap:8px' }, el('button', { type: 'button', class: 'tcb-btn is-primary', text: b.submitLabel || '提交并复制结果', onclick: () => { const json = JSON.stringify(values, null, 2); out.textContent = json; out.style.display = 'block'; navigator.clipboard?.writeText(json).catch(() => {}); postHost('ui/update-model-context', { content: [{ type: 'text', text: json }] }); showToast('已生成并复制 JSON 结果'); } })), out);
+  }
+  function renderAlert(b) {
+    const tone = ['info', 'ok', 'warn', 'danger'].includes(b.tone) ? b.tone : 'info';
+    const bodyText = b.message ?? b.desc ?? '';
+    const actions = Array.isArray(b.actions) && b.actions.length
+      ? el('div', { class: 'tcb-alert-actions' }, ...b.actions.map((a) =>
+          el('button', { type: 'button', class: 'tcb-btn' + (a.primary ? ' is-primary' : ''), text: a.label, onclick: () => { emitAction(a.action || 'alert_action', a); showToast(`已触发：${a.label}`); } })))
+      : null;
+    return el('section', { class: `tcb-card tcb-alert is-${tone}` },
+      el('div', { class: 'tcb-card-head', style: 'margin-bottom:0' }, el('h3', { class: 'tcb-card-title', text: b.title || '提示' }), el('span', { class: `tcb-badge ${tone === 'info' ? '' : 'is-' + tone}`, text: tone.toUpperCase() })),
+      bodyText ? appendRichText(el('div', { style: 'font-size:12.5px;color:var(--muted)' }), bodyText) : null,
+      actions);
+  }
+  function renderGrid(b) {
+    const cols = Number(b.columns) === 3 ? 3 : 2;
+    const children = Array.isArray(b.blocks) ? b.blocks : (Array.isArray(b.items) ? b.items : []);
+    return el('div', { class: 'tcb-grid' + (cols === 3 ? ' is-cols-3' : '') }, ...children.map((child) => renderBlock(child)).filter(Boolean));
+  }
+  function renderTabs(b) {
+    const tabs = Array.isArray(b.tabs) ? b.tabs : [];
+    if (!tabs.length) return el('section', { class: 'tcb-card' }, el('div', { class: 'tcb-empty', text: '暂无标签页' }));
+    let activeIdx = Math.max(0, tabs.findIndex((t, i) => (t.id || String(i)) === b.activeId));
+    const pill = el('span', { class: 'tcb-tabs-pill' });
+    const btns = [];
+    const panels = [];
+    const bar = el('div', { class: 'tcb-tabs-bar', role: 'tablist' }, pill);
+    const syncPill = () => {
+      const btn = btns[activeIdx];
+      if (!btn || typeof btn.offsetLeft !== 'number') return;
+      pill.style.width = `${btn.offsetWidth || 64}px`;
+      pill.style.transform = `translate3d(${Math.max(0, btn.offsetLeft - 3)}px,0,0)`;
+    };
+    const activate = (idx) => {
+      activeIdx = idx;
+      btns.forEach((btn, i) => { btn.className = 'tcb-tab-btn' + (i === idx ? ' is-active' : ''); btn.setAttribute('aria-selected', i === idx ? 'true' : 'false'); });
+      panels.forEach((p, i) => { p.hidden = i !== idx; });
+      syncPill();
+      reportSize(true);
+    };
+    tabs.forEach((t, i) => {
+      const btn = el('button', { type: 'button', role: 'tab', class: 'tcb-tab-btn' + (i === activeIdx ? ' is-active' : ''), 'aria-selected': i === activeIdx ? 'true' : 'false', onclick: () => activate(i) },
+        el('span', { text: t.label || `Tab ${i + 1}` }),
+        t.badge ? el('span', { class: 'tcb-badge', text: t.badge }) : null);
+      btns.push(btn); bar.appendChild(btn);
+      const panel = el('div', { class: 'tcb-tab-panel', role: 'tabpanel' }, ...(Array.isArray(t.blocks) ? t.blocks.map((cb) => renderBlock(cb)).filter(Boolean) : []));
+      panel.hidden = i !== activeIdx;
+      panels.push(panel);
+    });
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(syncPill);
+    return el('section', { class: 'tcb-card' }, b.title ? el('div', { class: 'tcb-card-head' }, el('h3', { class: 'tcb-card-title', text: b.title })) : null, bar, ...panels);
   }
   function renderApproval(b) {
     const riskCls = b.risk === 'high' ? 'is-danger' : (b.risk === 'medium' ? 'is-warn' : 'is-ok');
@@ -280,20 +427,26 @@
       case 'approval': return renderApproval(b);
       case 'timeline': case 'thinking': return renderTimeline(b);
       case 'list': case 'cards': return renderCards(b);
+      case 'tabs': return renderTabs(b);
+      case 'grid': return renderGrid(b);
+      case 'alert': case 'callout': return renderAlert(b);
       default: return renderCards({ title: b.type, items: [{ title: b.title || '未知组件', desc: JSON.stringify(b).slice(0, 120) }] });
     }
   }
   function render() {
     while (app.firstChild) app.removeChild(app.firstChild);
     const style = html.getAttribute('data-style') || 'tcb', theme = html.getAttribute('data-theme') || 'dark', display = html.getAttribute('data-display') || 'inline';
+    const btnTcb = el('button', { type: 'button', class: 'tcb-seg-btn' + (style === 'tcb' ? ' is-active' : ''), text: 'TCB S2', onclick: () => { html.setAttribute('data-style', 'tcb'); syncTopbarState(); } });
+    const btnNative = el('button', { type: 'button', class: 'tcb-seg-btn' + (style === 'native' ? ' is-active' : ''), text: 'Native', onclick: () => { html.setAttribute('data-style', 'native'); syncTopbarState(); } });
+    const btnTheme = el('button', { type: 'button', class: 'tcb-btn', text: theme === 'dark' ? '亮色' : '暗色', onclick: (ev) => switchTheme((html.getAttribute('data-theme') || 'dark') === 'dark' ? 'light' : 'dark', ev.currentTarget) });
+    const btnDisplay = el('button', { type: 'button', class: 'tcb-btn', text: display === 'expanded' ? '收起' : '展开', onclick: () => { html.setAttribute('data-display', (html.getAttribute('data-display') || 'inline') === 'expanded' ? 'inline' : 'expanded'); syncTopbarState(); } });
+    topbarRefs = { btnTcb, btnNative, btnTheme, btnDisplay };
     app.appendChild(el('header', { class: 'tcb-topbar' },
       el('div', { class: 'tcb-brand' }, el('h1', { class: 'tcb-title', text: currentSpec.title || 'TCBUI' }), currentSpec.badge ? el('span', { class: 'tcb-badge', text: currentSpec.badge }) : null),
       el('div', { class: 'tcb-controls' },
-        el('div', { class: 'tcb-seg', role: 'group', 'aria-label': '皮肤切换' },
-          el('button', { type: 'button', class: 'tcb-seg-btn' + (style === 'tcb' ? ' is-active' : ''), text: 'TCB S2', onclick: () => { html.setAttribute('data-style', 'tcb'); render(); } }),
-          el('button', { type: 'button', class: 'tcb-seg-btn' + (style === 'native' ? ' is-active' : ''), text: 'Native', onclick: () => { html.setAttribute('data-style', 'native'); render(); } })),
-        el('button', { type: 'button', class: 'tcb-btn', text: theme === 'dark' ? '亮色' : '暗色', onclick: (ev) => switchTheme(theme === 'dark' ? 'light' : 'dark', ev.currentTarget) }),
-        el('button', { type: 'button', class: 'tcb-btn', text: display === 'expanded' ? '收起' : '展开', onclick: () => { html.setAttribute('data-display', display === 'expanded' ? 'inline' : 'expanded'); render(); } }),
+        el('div', { class: 'tcb-seg', role: 'group', 'aria-label': '皮肤切换' }, btnTcb, btnNative),
+        btnTheme,
+        btnDisplay,
         el('button', { type: 'button', class: 'tcb-btn', text: '导出 HTML', onclick: exportCurrentHtml }))));
     if (currentSpec.subtitle) app.appendChild(appendRichText(el('div', { class: 'tcb-subtitle', style: 'padding:0 4px' }), currentSpec.subtitle));
     (Array.isArray(currentSpec.blocks) ? currentSpec.blocks : []).forEach((b) => { const n = renderBlock(b); if (n) app.appendChild(n); });
@@ -309,14 +462,16 @@
       postHost('ui/notifications/initialized', {});
       const hc = msg.result.hostContext;
       if (hc && (hc.theme === 'dark' || hc.theme === 'light')) html.setAttribute('data-theme', hc.theme);
-      render(); return;
+      syncTopbarState(); return;
     }
     if (msg.method === 'ping') { try { window.parent?.postMessage({ jsonrpc: '2.0', id: msg.id, result: {} }, '*'); } catch {} return; }
     if (msg.method === 'ui/notifications/host-context-changed') {
       const p = msg.params || {};
       if (p.theme === 'dark' || p.theme === 'light') html.setAttribute('data-theme', p.theme);
       if (p.mood) html.setAttribute('data-mood', p.mood);
-      render(); return;
+      if (p.style === 'tcb' || p.style === 'native') html.setAttribute('data-style', p.style);
+      if (p.displayMode === 'inline' || p.displayMode === 'expanded') html.setAttribute('data-display', p.displayMode);
+      syncTopbarState(); return;
     }
     if (msg.method === 'ui/notifications/tool-input') {
       const args = msg.params?.arguments || {};
@@ -332,7 +487,7 @@
       render();
     }
   });
-  postHostRequest(INIT_REQ_ID, 'ui/initialize', { appInfo: { name: 'tcbui', version: '1.0.0' }, protocolVersion: '2026-01-26', appCapabilities: {} });
+  postHostRequest(INIT_REQ_ID, 'ui/initialize', { appInfo: { name: 'tcbui', version: '1.0.1' }, protocolVersion: '2026-01-26', appCapabilities: {} });
   if (typeof ResizeObserver === 'function') {
     const ro = new ResizeObserver(() => postHost('ui/notifications/size-changed', { width: Math.ceil(document.documentElement.scrollWidth), height: Math.ceil(document.documentElement.scrollHeight) }));
     ro.observe(app);

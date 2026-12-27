@@ -5,8 +5,8 @@
 ## 核心特性
 
 - **零依赖纯 ESM**：服务端 `dist/mcp-server.mjs` 支持 `Content-Length` 与 `NDJSON` 双帧 JSON-RPC 2.0，客户端构建为单文件 `dist/tcbui-app.html` 可离线运行。
-- **双皮肤四态**：TCB Style S2（`#0b0f17` / `#f1f5fb`、纯径向极光层、三级 Liquid Glass、6 组 Mood `@property`、圆形 View Transitions 波纹）与 Native（`#212121` / `#ffffff`）。
-- **四项视觉精修**：Hero 右上角极光晕染与渐变面积折线、KPI 主值/单位拆分与贴边火花线、带评分与属性行的横滑轮播卡、带强调色与行内代码徽章的三栏方案卡、带序号与状态连接线的纵向时间轴。
+- **双皮肤四态无损切换**：TCB Style S2（`#0b0f17` / `#f1f5fb`、纯径向极光层、三级 Liquid Glass、6 组 Mood `@property`、圆形 View Transitions 波纹）与 Native（`#212121` / `#ffffff`）；切换皮肤、明暗或展开态仅更新根属性与顶栏按钮态，完整保留表单输入、表格搜索/排序、时间轴折叠与当前 Tab 状态。
+- **四项视觉精修与完整组件**：Hero/KPI 渐变面积折线与单位拆分、带评分/属性行/安全图片的横滑轮播卡、带强调色与行内代码/加粗徽章的方案卡、带序号连接线的纵向时间轴，以及 `tabs` 多标签滑动胶囊、`grid` 响应式多列容器、`alert`/`callout` 语义提示横幅、增强 `form`（`textarea`/`number`/`date`/`tags`/`radio`/`checkbox`/`select`）与温和空状态。
 - **SEP-1865 双向握手**：支持 `ui/initialize`、`ping`、`hostContext` 同步、`tool-input` / `tool-result`、`ResizeObserver` 尺寸同步及 `ui/message` / `ui/update-model-context`。
 
 ## 工具清单

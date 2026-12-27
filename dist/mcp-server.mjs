@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const APP_HTML_PATH = path.join(__dirname, 'tcbui-app.html');
 const RESOURCE_URI = 'ui://tcbui/app';
-const SERVER_INFO = { name: 'tcbui', version: '1.0.0' };
-const ALLOWED_TYPES = new Set(['hero','weather','kpi','metrics','carousel','comparison','chart','table','form','approval','timeline','thinking','list','cards']);
+const SERVER_INFO = { name: 'tcbui', version: '1.0.1' };
+const ALLOWED_TYPES = new Set(['hero','weather','kpi','metrics','carousel','comparison','chart','table','form','approval','timeline','thinking','list','cards','tabs','grid','alert','callout']);
 const ALLOWED_STYLES = new Set(['tcb','native']);
 const ALLOWED_THEMES = new Set(['auto','dark','light']);
 const ALLOWED_MOODS = new Set(['blue','indigo','emerald','rose','amber','slate']);
@@ -22,26 +22,55 @@ const TEMPLATES = {
   chart: { type:'chart', title:'趋势图', kind:'line', data:[{label:'Q1',value:42},{label:'Q2',value:68},{label:'Q3',value:91}] },
   table: { type:'table', title:'服务状态', searchable:true, columns:['服务','延迟','状态'], rows:[['gateway','18ms','正常'],['worker','32ms','正常']], statusCol:2 },
   form: { type:'form', title:'参数配置', fields:[{id:'env',label:'环境',kind:'select',value:'staging',options:['staging','prod']},{id:'auto',label:'自动回滚',kind:'toggle',value:true}] },
-  approval: { type:'approval', title:'发布审批', risk:'medium', summary:'部署 `v1.0.0` 至生产节点', details:['影响 2 个服务','支持一键回滚'], approveLabel:'确认发布', rejectLabel:'取消' },
+  approval: { type:'approval', title:'发布审批', risk:'medium', summary:'部署 `v1.0.1` 至生产节点', details:['影响 2 个服务','支持一键回滚'], approveLabel:'确认发布', rejectLabel:'取消' },
   timeline: { type:'timeline', title:'执行链', collapsible:true, steps:[{title:'校验规格',status:'done',time:'0.1s'},{title:'渲染界面',status:'active',time:'0.2s'},{title:'发布完成',status:'pending'}] },
   cards: { type:'cards', title:'亮点特性', layout:'bento', items:[{eyebrow:'架构',accent:'amber',title:'零外部依赖',desc:'纯 Node ESM，清理 `.bak` 冗余'}] },
+  tabs: { type:'tabs', title:'视图切换', tabs:[{id:'overview',label:'概览',blocks:[{type:'alert',tone:'info',title:'提示',message:'切换标签与皮肤不丢失状态'}]},{id:'data',label:'数据',blocks:[{type:'table',columns:['项','值'],rows:[['状态','正常']]}]}] },
+  grid: { type:'grid', columns:2, blocks:[{type:'alert',tone:'ok',title:'服务正常',message:'延迟 18ms'},{type:'alert',tone:'warn',title:'内存偏高',message:'当前 78%'}] },
+  alert: { type:'alert', tone:'info', title:'语义提示', message:'支持 **加粗** 与 `行内代码` 安全渲染', actions:[{label:'我知道了',text:'已确认提示'}] },
 };
+
+const SAFE_IMG_RE = /^(https:\/\/|data:image\/(png|jpeg|webp|gif);base64,)/i;
+function isSafeImageUrl(u) { return typeof u === 'string' && SAFE_IMG_RE.test(u.trim()); }
+function validateBlocks(blocks, prefix, errors, hints) {
+  blocks.forEach((b, i) => {
+    const loc = `${prefix}[${i}]`;
+    if (!b || typeof b !== 'object' || Array.isArray(b)) { errors.push(`${loc} 必须是对象`); return; }
+    if (typeof b.type !== 'string' || !ALLOWED_TYPES.has(b.type)) { errors.push(`${loc}.type "${String(b.type)}" 不在 Catalog 内`); hints.push(`允许类型：${[...ALLOWED_TYPES].join(', ')}`); }
+    if (['kpi','metrics','carousel','comparison','cards','list'].includes(b.type) && !Array.isArray(b.items)) errors.push(`${loc}.items 必须是数组`);
+    if (b.type === 'chart' && !Array.isArray(b.data)) errors.push(`${loc}.data 必须是数组`);
+    if (b.type === 'table' && (!Array.isArray(b.columns) || !Array.isArray(b.rows))) errors.push(`${loc} 需要 columns 与 rows 数组`);
+    if (b.type === 'form' && !Array.isArray(b.fields)) errors.push(`${loc}.fields 必须是数组`);
+    if ((b.type === 'timeline' || b.type === 'thinking') && !Array.isArray(b.steps)) errors.push(`${loc}.steps 必须是数组`);
+    if (b.type === 'tabs') {
+      if (!Array.isArray(b.tabs) || !b.tabs.length) errors.push(`${loc}.tabs 必须是非空数组`);
+      else b.tabs.forEach((t, ti) => { if (Array.isArray(t?.blocks)) validateBlocks(t.blocks, `${loc}.tabs[${ti}].blocks`, errors, hints); });
+    }
+    if (b.type === 'grid') {
+      const children = Array.isArray(b.blocks) ? b.blocks : (Array.isArray(b.items) ? b.items : null);
+      if (!children) errors.push(`${loc} 需要 blocks 或 items 数组`);
+      else validateBlocks(children, `${loc}.blocks`, errors, hints);
+    }
+    if (b.image !== undefined && !isSafeImageUrl(b.image)) errors.push(`${loc}.image 仅允许 https:// 或 data:image/(png|jpeg|webp|gif);base64,`);
+    if (b.avatar !== undefined && !isSafeImageUrl(b.avatar)) errors.push(`${loc}.avatar 仅允许 https:// 或 data:image/(png|jpeg|webp|gif);base64,`);
+    if (Array.isArray(b.items)) {
+      b.items.forEach((it, ii) => {
+        if (it && typeof it === 'object') {
+          if (it.image !== undefined && !isSafeImageUrl(it.image)) errors.push(`${loc}.items[${ii}].image URL 不安全`);
+          if (it.avatar !== undefined && !isSafeImageUrl(it.avatar)) errors.push(`${loc}.items[${ii}].avatar URL 不安全`);
+        }
+      });
+    }
+    if (/<script\b|javascript:/i.test(JSON.stringify(b))) errors.push(`${loc} 含危险脚本模式，已拒绝`);
+  });
+}
 
 const readAppHtml = () => fs.readFileSync(APP_HTML_PATH, 'utf8');
 function validateSpec(spec) {
   const errors = [], hints = [];
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return { ok:false, errors:['spec 必须是合法 JSON 对象'], hints:['传入 { "title": "...", "blocks": [] }'] };
   if (!Array.isArray(spec.blocks) || !spec.blocks.length) { errors.push('spec.blocks 必须是非空数组'); hints.push('至少包含 1 个组件对象'); }
-  else spec.blocks.forEach((b, i) => {
-    if (!b || typeof b !== 'object' || Array.isArray(b)) { errors.push(`blocks[${i}] 必须是对象`); return; }
-    if (typeof b.type !== 'string' || !ALLOWED_TYPES.has(b.type)) { errors.push(`blocks[${i}].type "${String(b.type)}" 不在 Catalog 内`); hints.push(`允许类型：${[...ALLOWED_TYPES].join(', ')}`); }
-    if (['kpi','metrics','carousel','comparison','cards','list'].includes(b.type) && !Array.isArray(b.items)) errors.push(`blocks[${i}].items 必须是数组`);
-    if (b.type === 'chart' && !Array.isArray(b.data)) errors.push(`blocks[${i}].data 必须是数组`);
-    if (b.type === 'table' && (!Array.isArray(b.columns) || !Array.isArray(b.rows))) errors.push(`blocks[${i}] 需要 columns 与 rows 数组`);
-    if (b.type === 'form' && !Array.isArray(b.fields)) errors.push(`blocks[${i}].fields 必须是数组`);
-    if ((b.type === 'timeline' || b.type === 'thinking') && !Array.isArray(b.steps)) errors.push(`blocks[${i}].steps 必须是数组`);
-    if (/<script\b|javascript:/i.test(JSON.stringify(b))) errors.push(`blocks[${i}] 含危险脚本模式，已拒绝`);
-  });
+  else validateBlocks(spec.blocks, 'blocks', errors, hints);
   return { ok: errors.length === 0, errors, hints };
 }
 function buildStandaloneHtml(spec, opts = {}) {

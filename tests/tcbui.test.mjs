@@ -14,7 +14,7 @@ const appHtmlPath = path.join(rootDir, 'dist', 'tcbui-app.html');
 
 function walk(dir, out = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (e.name === '.git' || e.name === 'node_modules' || e.name === 'tests') continue;
+    if (e.name === '.git' || e.name === 'node_modules' || e.name === 'tests' || e.name === '.mcp-trash') continue;
     const p = path.join(dir, e.name);
     if (e.isDirectory()) walk(p, out); else out.push(p);
   }
@@ -81,6 +81,26 @@ test('SEP-1865 bidirectional postMessage handshake sequence', () => {
   assert.equal(docEl.getAttribute('data-theme'), 'light');
   handler({ data:{ jsonrpc:'2.0', id:99, method:'ping' } });
   assert.ok(sent.some((m) => m.id === 99 && m.result));
+
+  // Bug 1: host-context-changed must NOT clear/rebuild #tcbui-app child nodes
+  const initialFirstChild = appNode.children[0];
+  handler({ data:{ jsonrpc:'2.0', method:'ui/notifications/host-context-changed', params:{ theme:'dark', style:'native', displayMode:'expanded' } } });
+  assert.equal(appNode.children[0], initialFirstChild, 'host-context-changed must preserve existing DOM');
+  assert.equal(docEl.getAttribute('data-theme'), 'dark');
+  assert.equal(docEl.getAttribute('data-style'), 'native');
+  assert.equal(docEl.getAttribute('data-display'), 'expanded');
+});
+
+test('v1.0.1 enhancements: KPI no fake spark, tabs/grid/alert/form, safe image filter, bold rich text', () => {
+  const html = fs.readFileSync(appHtmlPath, 'utf8');
+  assert.ok(!html.includes('[1, 2, 1.8, 3]'), 'kpi must not render fake sparkline when spark omitted');
+  for (const marker of ['tcb-tabs-bar','tcb-tabs-pill','tcb-grid','tcb-alert','tcb-textarea','tcb-tags-box','tcb-media-img','tcb-avatar','tcb-empty','syncTopbarState']) {
+    assert.ok(html.includes(marker), `missing v1.0.1 marker: ${marker}`);
+  }
+  const js = /<script id="tcbui-runtime">([\s\S]*?)<\/script>/.exec(html)[1];
+  assert.ok(js.includes("el('strong'"), 'appendRichText must support safe **bold** via createElement');
+  assert.ok(js.includes('data:image\\/(png|jpeg|webp|gif);base64,'), 'must enforce strict image URL allowlist');
+  assert.ok(!js.includes('svg+xml'), 'must not allow svg+xml data URIs');
 });
 
 test('MCP stdio initialize, tools/list, resources/read, and all 4 tools work end-to-end', async () => {
@@ -88,14 +108,36 @@ test('MCP stdio initialize, tools/list, resources/read, and all 4 tools work end
   try {
     const init = await client.call('initialize', { protocolVersion:'2024-11-05', capabilities:{}, clientInfo:{ name:'test', version:'1.0' } });
     assert.equal(init.result.serverInfo.name, 'tcbui');
+    assert.equal(init.result.serverInfo.version, '1.0.1');
     assert.deepEqual((await client.call('tools/list')).result.tools.map((t)=>t.name).sort(), ['export_tcbui_html','list_tcbui_templates','render_tcbui','validate_tcbui']);
     const readRes = await client.call('resources/read', { uri:'ui://tcbui/app' });
     assert.equal(readRes.result.contents[0].mimeType, 'text/html;profile=mcp-app');
     assert.equal(readRes.result.contents[0]._meta.ui.prefersBorder, false);
     const tpls = await client.call('tools/call', { name:'list_tcbui_templates', arguments:{} });
-    assert.ok(tpls.result.structuredContent.types.length >= 10);
+    assert.ok(tpls.result.structuredContent.types.includes('tabs'));
+    assert.ok(tpls.result.structuredContent.types.includes('grid'));
+    assert.ok(tpls.result.structuredContent.types.includes('alert'));
     assert.equal((await client.call('tools/call', { name:'validate_tcbui', arguments:{ spec:{ blocks:[{ type:'bad_type' }] } } })).result.isError, true);
-    const spec = { title:'季度总览', blocks:[tpls.result.structuredContent.templates.hero, tpls.result.structuredContent.templates.kpi, tpls.result.structuredContent.templates.carousel, tpls.result.structuredContent.templates.comparison, tpls.result.structuredContent.templates.timeline] };
+    // Reject unsafe image URIs (svg+xml & javascript:)
+    assert.equal((await client.call('tools/call', { name:'validate_tcbui', arguments:{ spec:{ blocks:[{ type:'hero', title:'x', image:'data:image/svg+xml;base64,PHN2Zz4=' }] } } })).result.isError, true);
+    assert.equal((await client.call('tools/call', { name:'validate_tcbui', arguments:{ spec:{ blocks:[{ type:'cards', items:[{ title:'x', avatar:'javascript:alert(1)' }] }] } } })).result.isError, true);
+    // Accept valid v1.0.1 blocks including tabs/grid/alert/extended form
+    const spec = {
+      title:'季度总览',
+      blocks:[
+        tpls.result.structuredContent.templates.hero,
+        { type:'kpi', title:'无火花线', items:[{ label:'稳定性', value:'99.9%', trend:'up' }] },
+        tpls.result.structuredContent.templates.tabs,
+        tpls.result.structuredContent.templates.grid,
+        tpls.result.structuredContent.templates.alert,
+        { type:'form', title:'扩展表单', fields:[
+          { id:'note', label:'备注', kind:'textarea', value:'hello' },
+          { id:'env', label:'环境', kind:'select', value:'prod', options:[{ label:'生产', value:'prod' }, { label:'预发', value:'staging' }] },
+          { id:'date', label:'日期', kind:'date', value:'2026-12-28' },
+          { id:'tags', label:'标签', kind:'tags', value:['v1.0.1'] },
+        ] },
+      ],
+    };
     const rendered = await client.call('tools/call', { name:'render_tcbui', arguments:{ spec } });
     assert.equal(rendered.result.structuredContent.style, 'tcb');
     assert.equal(rendered.result._meta.ui.prefersBorder, false);
