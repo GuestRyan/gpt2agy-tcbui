@@ -1,13 +1,14 @@
 {
-    "name":  "gpt2agy-tcbui",
-    "displayName":  "TCBUI 智能交互界面",
-    "version":  "1.0.2",
-    "description":  "零外部依赖的多样式声明式智能交互界面 MCP App 插件：内置 TCB Style S2 与 Native 双皮肤四态切换、去 AI 味克制布局、非对称重点卡、单主按钮分层、可视化分段表单、面积折线 KPI/Hero、横滑属性轮播、强调色方案卡、序号连接线时间轴及单文件离线导出。",
-    "logo":  "assets/logo.svg",
-    "suggestedPrompts":  [
-                             "用 TCBUI 生成一份带 Hero 面积折线与 KPI 单位拆分的季度看板",
-                             "用 TCBUI 渲染一组带评分与属性行的精选推荐横滑轮播卡",
-                             "用 TCBUI 生成一份三栏配色方案对比与带序号连接线的执行时间轴"
-                         ],
-    "repository":  "https://github.com/GuestRyan/gpt2agy-tcbui"
+  "name": "gpt2agy-tcbui",
+  "displayName": "TCBUI 智能交互界面",
+  "version": "1.0.2",
+  "description": "零外部依赖的多样式声明式智能交互界面 MCP App 插件：内置 TCB Style S2 与 Native 双皮肤四态切换、去 AI 味克制布局、非对称重点卡、单主按钮分层、可视化分段表单、面积折线 KPI/Hero、横滑属性轮播、强调色方案卡、序号连接线时间轴及单文件离线导出。",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "用 TCBUI 生成一份带 Hero 面积折线与 KPI 单位拆分的季度看板",
+    "用 TCBUI 渲染一组带评分与属性行的精选推荐横滑轮播卡",
+    "用 TCBUI 生成一份三栏配色方案对比与带序号连接线的执行时间轴"
+  ],
+  "repository": "https://github.com/GuestRyan/gpt2agy-tcbui",
+  "license": "LicenseRef-MITNC-1.0"
 }

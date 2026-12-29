@@ -1,12 +1,13 @@
 {
-    "name":  "gpt2agy-tcbui",
-    "version":  "1.0.2",
-    "private":  true,
-    "type":  "module",
-    "description":  "零外部依赖的 Antigravity 多样式声明式智能交互界面插件（TCB Style S2 / Native 原生双皮肤四态）",
-    "scripts":  {
-                    "build":  "node scripts/build.mjs",
-                    "test":  "node --test tests/*.test.mjs"
-                },
-    "repository":  "https://github.com/GuestRyan/gpt2agy-tcbui"
+  "name": "gpt2agy-tcbui",
+  "version": "1.0.2",
+  "private": true,
+  "type": "module",
+  "description": "零外部依赖的 Antigravity 多样式声明式智能交互界面插件（TCB Style S2 / Native 原生双皮肤四态）",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "repository": "https://github.com/GuestRyan/gpt2agy-tcbui",
+  "license": "LicenseRef-MITNC-1.0"
 }
