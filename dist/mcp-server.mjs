@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env node
+#!/usr/bin/env node
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const APP_HTML_PATH = path.join(__dirname, 'tcbui-app.html');
 const RESOURCE_URI = 'ui://tcbui/app';
-const SERVER_INFO = { name: 'tcbui', version: '1.0.1' };
+const SERVER_INFO = { name: 'tcbui', version: '1.0.2' };
 const ALLOWED_TYPES = new Set(['hero','weather','kpi','metrics','carousel','comparison','chart','table','form','approval','timeline','thinking','list','cards','tabs','grid','alert','callout']);
 const ALLOWED_STYLES = new Set(['tcb','native']);
 const ALLOWED_THEMES = new Set(['auto','dark','light']);
@@ -21,13 +21,13 @@ const TEMPLATES = {
   comparison: { type:'comparison', title:'方案对比', items:[{eyebrow:'轻量',accent:'indigo',name:'基础版',price:'¥0',features:['本地渲染 `dist/`'],cta:'选择'},{eyebrow:'推荐',accent:'emerald',name:'专业版',price:'¥99',recommended:true,features:['双皮肤四态','单文件导出'],cta:'推荐'}] },
   chart: { type:'chart', title:'趋势图', kind:'line', data:[{label:'Q1',value:42},{label:'Q2',value:68},{label:'Q3',value:91}] },
   table: { type:'table', title:'服务状态', searchable:true, columns:['服务','延迟','状态'], rows:[['gateway','18ms','正常'],['worker','32ms','正常']], statusCol:2 },
-  form: { type:'form', title:'参数配置', fields:[{id:'env',label:'环境',kind:'select',value:'staging',options:['staging','prod']},{id:'auto',label:'自动回滚',kind:'toggle',value:true}] },
-  approval: { type:'approval', title:'发布审批', risk:'medium', summary:'部署 `v1.0.1` 至生产节点', details:['影响 2 个服务','支持一键回滚'], approveLabel:'确认发布', rejectLabel:'取消' },
+  form: { type:'form', title:'参数配置', fields:[{id:'env',label:'环境',kind:'select',value:'staging',visual:true,options:['staging','prod','canary']},{id:'auto',label:'自动回滚',kind:'toggle',value:true}] },
+  approval: { type:'approval', title:'发布审批', risk:'medium', summary:'部署 `v1.0.2` 至生产节点', details:['影响 2 个服务','支持一键回滚'], approveLabel:'确认发布', rejectLabel:'取消' },
   timeline: { type:'timeline', title:'执行链', collapsible:true, steps:[{title:'校验规格',status:'done',time:'0.1s'},{title:'渲染界面',status:'active',time:'0.2s'},{title:'发布完成',status:'pending'}] },
-  cards: { type:'cards', title:'亮点特性', layout:'bento', items:[{eyebrow:'架构',accent:'amber',title:'零外部依赖',desc:'纯 Node ESM，清理 `.bak` 冗余'}] },
+  cards: { type:'cards', title:'亮点特性', layout:'bento', items:[{eyebrow:'架构',accent:'amber',title:'零外部依赖',desc:'纯 Node ESM，清理 `.bak` 冗余',featured:true},{eyebrow:'布局',accent:'emerald',title:'克制留白',desc:'轻分隔线取代嵌套边框与重投影'},{eyebrow:'交互',accent:'indigo',title:'主次动作',desc:'每组仅保留一个主按钮'}] },
   tabs: { type:'tabs', title:'视图切换', tabs:[{id:'overview',label:'概览',blocks:[{type:'alert',tone:'info',title:'提示',message:'切换标签与皮肤不丢失状态'}]},{id:'data',label:'数据',blocks:[{type:'table',columns:['项','值'],rows:[['状态','正常']]}]}] },
   grid: { type:'grid', columns:2, blocks:[{type:'alert',tone:'ok',title:'服务正常',message:'延迟 18ms'},{type:'alert',tone:'warn',title:'内存偏高',message:'当前 78%'}] },
-  alert: { type:'alert', tone:'info', title:'语义提示', message:'支持 **加粗** 与 `行内代码` 安全渲染', actions:[{label:'我知道了',text:'已确认提示'}] },
+  alert: { type:'alert', tone:'info', title:'语义提示', message:'支持 **加粗** 与 `行内代码` 安全渲染', actions:[{label:'我知道了',primary:true,text:'已确认提示'},{label:'查看规范',text:'打开规范'}] },
 };
 
 const SAFE_IMG_RE = /^(https:\/\/|data:image\/(png|jpeg|webp|gif);base64,)/i;

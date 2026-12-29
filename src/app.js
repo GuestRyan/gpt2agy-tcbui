@@ -1,4 +1,4 @@
-﻿(() => {
+(() => {
   'use strict';
   const html = document.documentElement;
   const app = document.getElementById('tcbui-app');
@@ -6,13 +6,14 @@
   const ACCENT_CYCLE = ['indigo', 'emerald', 'amber'];
   let toastTimer = null, activeVt = null, sparkSeq = 0;
   let topbarRefs = null;
+  let isCollapsed = false;
   const SAFE_IMG_RE = /^(https:\/\/|data:image\/(png|jpeg|webp|gif);base64,)/i;
   const isSafeImageUrl = (u) => typeof u === 'string' && SAFE_IMG_RE.test(u.trim());
 
   const DEFAULT_SPEC = {
     title: 'TCBUI 智能交互界面',
     subtitle: 'TCB Style S2 / Native 双皮肤四态 · SEP-1865 双向握手',
-    badge: 'v1.0.1',
+    badge: 'v1.0.2',
     blocks: [
       { type: 'hero', title: '本月云端算力支出', subtitle: '较上月优化了空闲实例调度与缓存命中率', value: '¥684.50', delta: '环比 -14.2%', trend: 'up', spark: [820, 790, 745, 760, 710, 684.5], stats: [{ label: '调用次数', value: '3315次' }, { label: 'P95 延迟', value: '1.24s' }, { label: '缓存命中', value: '74.2%' }] },
       { type: 'kpi', title: '核心指标总览', items: [
@@ -31,9 +32,18 @@
   };
 
   let currentSpec = DEFAULT_SPEC;
+  let hasExplicitSpec = false;
+  const inHostFrame = (() => { try { return Boolean(window.parent && window.parent !== window); } catch { return true; } })();
+  if (inHostFrame) html.setAttribute('data-host', 'true');
+  function syncHostBg(hc) {
+    const bg = hc?.styles?.variables?.['--color-background-primary'];
+    if (typeof bg === 'string' && bg.trim() && html.style && typeof html.style.setProperty === 'function') {
+      html.style.setProperty('--host-bg', bg.trim());
+    }
+  }
   try {
     const raw = document.getElementById('tcbui-initial-spec')?.textContent?.trim();
-    if (raw && raw !== 'null') currentSpec = JSON.parse(raw);
+    if (raw && raw !== 'null') { currentSpec = JSON.parse(raw); hasExplicitSpec = true; }
   } catch { /* ignore */ }
 
   function showToast(msg) {
@@ -85,23 +95,45 @@
     return (o && typeof o === 'object') ? { label: String(o.label ?? o.value ?? ''), value: String(o.value ?? o.label ?? '') } : { label: String(o), value: String(o) };
   }
   function reportSize(force) {
-    const w = Math.ceil(document.documentElement.scrollWidth || 0);
-    const h = Math.ceil(document.documentElement.scrollHeight || 0);
+    const rect = app && typeof app.getBoundingClientRect === 'function' ? app.getBoundingClientRect() : null;
+    const w = Math.ceil(Math.max(app?.scrollWidth || 0, rect?.width || 0, document.documentElement?.scrollWidth || 0));
+    const h = Math.ceil(Math.max(rect?.height || 0, app?.scrollHeight || 0));
     if (force || (w > 0 && h > 0)) postHost('ui/notifications/size-changed', { width: w, height: h });
   }
   function emitAction(action, payload) {
-    postHost('ui/message', { role: 'user', content: [{ type: 'text', text: payload?.text || payload?.label || String(action) }] });
-    postHost('ui/update-model-context', { content: [{ type: 'text', text: JSON.stringify({ action, ...(payload || {}) }) }] });
+    if (payload?.contextOnly === true) {
+      callHost('ui/update-model-context', { content: [{ type: 'text', text: JSON.stringify({ action, ...(payload || {}) }), _meta: { 'com.google.antigravity/ui': { label: payload?.label || String(action) } } }] }, (err) => showToast(`附加上下文失败：${err?.message || '宿主拒绝'}`));
+      return;
+    }
+    callHost('ui/message', { role: 'user', content: [{ type: 'text', text: payload?.text || payload?.label || String(action) }] }, (err) => showToast(`发送失败：${err?.message || '宿主拒绝'}`));
+  }
+  function isFeatured(item) {
+    return Boolean(item && (item.featured === true || Number(item.span) >= 2));
+  }
+  function markFeatured(node, item) {
+    if (node && isFeatured(item)) node.className = (node.className || '') + ' is-featured';
+    return node;
+  }
+  function actionButtons(actions) {
+    const list = Array.isArray(actions) ? actions : [];
+    const primaryIdx = list.findIndex((a) => a && a.primary);
+    const lead = primaryIdx >= 0 ? primaryIdx : 0;
+    return list.map((a, i) => el('button', {
+      type: 'button',
+      class: 'tcb-btn' + (i === lead ? ' is-primary' : ' is-quiet'),
+      text: a.label,
+      onclick: () => { emitAction(a.action || 'card_action', a); showToast(`已触发：${a.label}`); },
+    }));
   }
   function syncTopbarState() {
     if (!topbarRefs) return;
     const style = html.getAttribute('data-style') || 'tcb';
     const theme = html.getAttribute('data-theme') || 'dark';
-    const display = html.getAttribute('data-display') || 'inline';
     topbarRefs.btnTcb.className = 'tcb-seg-btn' + (style === 'tcb' ? ' is-active' : '');
     topbarRefs.btnNative.className = 'tcb-seg-btn' + (style === 'native' ? ' is-active' : '');
     topbarRefs.btnTheme.textContent = theme === 'dark' ? '亮色' : '暗色';
-    topbarRefs.btnDisplay.textContent = display === 'expanded' ? '收起' : '展开';
+    topbarRefs.btnDisplay.textContent = isCollapsed ? '展开' : '收起';
+    topbarRefs.btnDisplay.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
   }
   function splitValueUnit(rawVal, explicitUnit) {
     const str = String(rawVal ?? '');
@@ -129,8 +161,16 @@
     svg.appendChild(svgEl('circle', { cx: lastPt.x.toFixed(1), cy: lastPt.y.toFixed(1), r: '2.6', fill: color }));
     return svg;
   }
+  let nextReqId = 2;
+  const pendingHostReqs = new Map();
   const postHost = (method, params) => { try { window.parent?.postMessage({ jsonrpc: '2.0', method, params }, '*'); } catch {} };
   const postHostRequest = (id, method, params) => { try { window.parent?.postMessage({ jsonrpc: '2.0', id, method, params }, '*'); } catch {} };
+  const callHost = (method, params, onError) => {
+    const id = nextReqId++;
+    if (onError) pendingHostReqs.set(id, onError);
+    postHostRequest(id, method, params);
+    return id;
+  };
   function switchTheme(nextTheme, triggerEl) {
     const normalized = nextTheme === 'light' ? 'light' : 'dark';
     const motion = html.getAttribute('data-motion') || 'full';
@@ -151,6 +191,9 @@
   }
   function exportCurrentHtml() {
     const clone = document.documentElement.cloneNode(true);
+    clone.removeAttribute('data-host');
+    clone.removeAttribute('data-collapsed');
+    clone.style?.removeProperty?.('--host-bg');
     const specNode = clone.querySelector('#tcbui-initial-spec');
     if (specNode) specNode.textContent = JSON.stringify(currentSpec);
     const blob = new Blob(['<!doctype html>\n' + clone.outerHTML], { type: 'text/html;charset=utf-8' });
@@ -166,8 +209,9 @@
     const spark = Array.isArray(b.spark) && b.spark.length >= 2 ? buildAreaSpark(b.spark, 'var(--accent)', 'tcb-hero-spark', 58) : null;
     const avatar = createSafeImage(b.avatar, b.title, 'tcb-avatar');
     const heroImg = createSafeImage(b.image, b.title, 'tcb-media-img');
-    const titleLine = el('div', { style: 'display:flex;align-items:center;gap:10px' }, avatar, el('div', null, el('h2', { class: 'tcb-card-title', style: 'font-size:16.5px', text: (b.icon ? b.icon + ' ' : '') + (b.title || '') }), b.subtitle ? appendRichText(el('div', { class: 'tcb-subtitle', style: 'margin-top:3px' }), b.subtitle) : null));
-    return el('section', { class: 'tcb-card tcb-hero-card' }, heroImg ? el('div', { style: 'margin-bottom:10px' }, heroImg) : null, el('div', { class: 'tcb-hero' }, el('div', null, titleLine, valRow, tags, stats), spark || (b.meta ? el('div', { class: 'tcb-subtitle', text: b.meta }) : null)));
+    const titleLine = el('div', { style: 'display:flex;align-items:center;gap:10px' }, avatar, el('div', null, el('h2', { class: 'tcb-card-title', style: 'font-size:16.5px', text: (b.icon ? b.icon + ' ' : '') + (b.title || '') }), b.subtitle ? appendRichText(el('div', { class: 'tcb-subtitle', style: 'margin-top:2px' }), b.subtitle) : null));
+    const heroActions = Array.isArray(b.actions) && b.actions.length ? el('div', { class: 'tcb-alert-actions', style: 'margin-top:10px' }, ...actionButtons(b.actions)) : null;
+    return el('section', { class: 'tcb-card tcb-hero-card' }, heroImg ? el('div', { style: 'margin-bottom:10px' }, heroImg) : null, el('div', { class: 'tcb-hero' }, el('div', null, titleLine, valRow, tags, stats, heroActions), spark || (b.meta ? el('div', { class: 'tcb-subtitle', text: b.meta }) : null)));
   }
   function renderKpi(b) {
     const items = Array.isArray(b.items) ? b.items : [];
@@ -197,7 +241,7 @@
         el('div', { style: 'font-weight:700;font-size:14.5px;line-height:1.25', text: it.title }),
         facts.length ? el('div', { class: 'tcb-carousel-facts' }, ...facts.map((f) => el('div', { class: 'tcb-fact-row' }, el('span', { text: f.label }), el('span', { text: f.value })))) : null,
         it.subtitle ? appendRichText(el('div', { class: 'tcb-subtitle' }), it.subtitle) : null,
-        it.cta ? el('button', { type: 'button', class: 'tcb-btn is-primary', style: 'margin-top:auto', text: it.cta, onclick: () => { postHost('ui/message', { role: 'user', content: [{ type: 'text', text: `选择：${it.title}` }] }); showToast(`已选择：${it.title}`); } }) : null);
+        it.cta ? el('button', { type: 'button', class: 'tcb-btn is-primary', style: 'margin-top:auto', text: it.cta, onclick: () => { callHost('ui/message', { role: 'user', content: [{ type: 'text', text: `选择：${it.title}` }] }, (err) => showToast(`发送失败：${err?.message || '宿主拒绝'}`)); showToast(`已选择：${it.title}`); } }) : null);
     }));
     return el('section', { class: 'tcb-card' },
       el('div', { class: 'tcb-card-head' }, el('h3', { class: 'tcb-card-title', text: b.title || '精选推荐' }),
@@ -217,7 +261,7 @@
           it.price ? el('div', { class: 'tcb-comp-price', text: it.price }) : null,
           it.summary ? appendRichText(el('div', { class: 'tcb-subtitle' }), it.summary) : null,
           el('ul', { class: 'tcb-comp-list' }, ...(Array.isArray(it.features) ? it.features.map((f) => appendRichText(el('li'), f)) : [])),
-          it.cta ? el('button', { type: 'button', class: 'tcb-btn' + (it.recommended ? ' is-primary' : ''), style: 'margin-top:auto', text: it.cta, onclick: () => { postHost('ui/message', { role: 'user', content: [{ type: 'text', text: `选择方案：${it.name || it.title}` }] }); showToast(`已选方案：${it.name || it.title}`); } }) : null);
+          it.cta ? el('button', { type: 'button', class: 'tcb-btn' + (it.recommended ? ' is-primary' : ''), style: 'margin-top:auto', text: it.cta, onclick: () => { callHost('ui/message', { role: 'user', content: [{ type: 'text', text: `选择方案：${it.name || it.title}` }] }, (err) => showToast(`发送失败：${err?.message || '宿主拒绝'}`)); showToast(`已选方案：${it.name || it.title}`); } }) : null);
       })));
   }
   function renderCards(b) {
@@ -230,12 +274,12 @@
         const accent = it.accent || ACCENT_CYCLE[idx % ACCENT_CYCLE.length];
         const avatar = createSafeImage(it.avatar, it.title, 'tcb-avatar');
         const cover = createSafeImage(it.image, it.title, 'tcb-media-img');
-        return el('div', { class: 'tcb-subcard' }, cover, it.eyebrow ? el('span', { class: 'tcb-eyebrow', text: it.eyebrow }) : null,
+        return markFeatured(el('div', { class: 'tcb-subcard' }, cover, it.eyebrow ? el('span', { class: 'tcb-eyebrow', text: it.eyebrow }) : null,
           el('div', { style: 'display:flex;justify-content:space-between;gap:8px;align-items:center' },
             el('div', { style: 'display:flex;align-items:center;gap:8px;min-width:0' }, avatar, el('h4', { class: `tcb-accent-title tcb-accent-${accent}`, style: 'font-size:14.5px', text: it.title || String(it) })),
             it.badge ? el('span', { class: 'tcb-badge', text: it.badge }) : null),
           it.desc ? appendRichText(el('div', { class: 'tcb-subtitle' }), it.desc) : null,
-          it.meta ? el('div', { class: 'tcb-subtitle tcb-num', text: it.meta }) : null);
+          it.meta ? el('div', { class: 'tcb-subtitle tcb-num', text: it.meta }) : null), it);
       })));
   }
   function renderChart(b) {
@@ -290,7 +334,17 @@
       const opts = Array.isArray(f.options) ? f.options.map(normalizeOpt) : [];
       values[f.id] = f.value ?? (f.kind === 'checkbox' || f.kind === 'toggle' ? (opts.length ? [] : false) : (f.kind === 'tags' ? [] : ''));
       let input;
-      if (f.kind === 'select') {
+      if ((f.kind === 'select' || f.kind === 'radio') && (f.visual === true || (f.visual !== false && opts.length > 0 && opts.length <= 5))) {
+        const seg = el('div', { class: 'tcb-segmented', role: 'group', 'aria-label': f.label || f.id });
+        const drawSeg = () => {
+          while (seg.firstChild) seg.removeChild(seg.firstChild);
+          opts.forEach((o) => {
+            const on = String(values[f.id]) === o.value;
+            seg.appendChild(el('button', { type: 'button', class: 'tcb-segment-option' + (on ? ' is-active' : ''), 'aria-pressed': on ? 'true' : 'false', text: o.label, onclick: () => { values[f.id] = o.value; drawSeg(); } }));
+          });
+        };
+        drawSeg(); input = seg;
+      } else if (f.kind === 'select') {
         input = el('select', { class: 'tcb-input', onchange: (e) => { values[f.id] = e.target.value; } },
           ...opts.map((o) => el('option', { value: o.value, text: o.label, selected: o.value === String(values[f.id]) })));
       } else if (f.kind === 'radio') {
@@ -342,24 +396,23 @@
     });
     const out = el('pre', { class: 'tcb-subtitle tcb-num', style: 'display:none;margin:10px 0 0;padding:8px;border-radius:8px;background:var(--input-bg);overflow:auto' });
     return el('section', { class: 'tcb-card' }, b.title ? el('div', { class: 'tcb-card-head' }, el('h3', { class: 'tcb-card-title', text: b.title })) : null, grid,
-      el('div', { style: 'margin-top:10px;display:flex;gap:8px' }, el('button', { type: 'button', class: 'tcb-btn is-primary', text: b.submitLabel || '提交并复制结果', onclick: () => { const json = JSON.stringify(values, null, 2); out.textContent = json; out.style.display = 'block'; navigator.clipboard?.writeText(json).catch(() => {}); postHost('ui/update-model-context', { content: [{ type: 'text', text: json }] }); showToast('已生成并复制 JSON 结果'); } })), out);
+      el('div', { style: 'margin-top:10px;display:flex;gap:8px' }, el('button', { type: 'button', class: 'tcb-btn is-primary', text: b.submitLabel || '提交并复制结果', onclick: () => { const json = JSON.stringify(values, null, 2); out.textContent = json; out.style.display = 'block'; navigator.clipboard?.writeText(json).catch(() => {}); callHost('ui/update-model-context', { content: [{ type: 'text', text: json, _meta: { 'com.google.antigravity/ui': { label: b.title || '表单结果' } } }] }, (err) => showToast(`附加上下文失败：${err?.message || '宿主拒绝'}`)); showToast('已附加上下文并复制 JSON'); reportSize(true); } })), out);
   }
   function renderAlert(b) {
     const tone = ['info', 'ok', 'warn', 'danger'].includes(b.tone) ? b.tone : 'info';
     const bodyText = b.message ?? b.desc ?? '';
     const actions = Array.isArray(b.actions) && b.actions.length
-      ? el('div', { class: 'tcb-alert-actions' }, ...b.actions.map((a) =>
-          el('button', { type: 'button', class: 'tcb-btn' + (a.primary ? ' is-primary' : ''), text: a.label, onclick: () => { emitAction(a.action || 'alert_action', a); showToast(`已触发：${a.label}`); } })))
+      ? el('div', { class: 'tcb-alert-actions' }, ...actionButtons(b.actions))
       : null;
     return el('section', { class: `tcb-card tcb-alert is-${tone}` },
-      el('div', { class: 'tcb-card-head', style: 'margin-bottom:0' }, el('h3', { class: 'tcb-card-title', text: b.title || '提示' }), el('span', { class: `tcb-badge ${tone === 'info' ? '' : 'is-' + tone}`, text: tone.toUpperCase() })),
+      el('div', { class: 'tcb-card-head', style: 'margin-bottom:0' }, el('h3', { class: 'tcb-card-title', text: b.title || '提示' }), tone !== 'info' ? el('span', { class: `tcb-badge is-${tone}`, text: tone.toUpperCase() }) : null),
       bodyText ? appendRichText(el('div', { style: 'font-size:12.5px;color:var(--muted)' }), bodyText) : null,
       actions);
   }
   function renderGrid(b) {
     const cols = Number(b.columns) === 3 ? 3 : 2;
     const children = Array.isArray(b.blocks) ? b.blocks : (Array.isArray(b.items) ? b.items : []);
-    return el('div', { class: 'tcb-grid' + (cols === 3 ? ' is-cols-3' : '') }, ...children.map((child) => renderBlock(child)).filter(Boolean));
+    return el('div', { class: 'tcb-grid' + (cols === 3 ? ' is-cols-3' : '') }, ...children.map((child) => markFeatured(renderBlock(child), child)).filter(Boolean));
   }
   function renderTabs(b) {
     const tabs = Array.isArray(b.tabs) ? b.tabs : [];
@@ -397,9 +450,9 @@
   function renderApproval(b) {
     const riskCls = b.risk === 'high' ? 'is-danger' : (b.risk === 'medium' ? 'is-warn' : 'is-ok');
     const stateBadge = el('span', { class: `tcb-badge ${riskCls}`, text: `风险：${b.risk || 'low'}` }), statusText = el('span', { class: 'tcb-subtitle', text: '等待确认' });
-    const btnOk = el('button', { type: 'button', class: 'tcb-btn is-primary', text: b.approveLabel || '确认执行' }), btnNo = el('button', { type: 'button', class: 'tcb-btn is-danger', text: b.rejectLabel || '拒绝' });
-    btnOk.addEventListener('click', () => { stateBadge.className = 'tcb-badge is-ok'; stateBadge.textContent = '已批准'; statusText.textContent = '操作已确认'; btnOk.disabled = true; btnNo.disabled = true; postHost('ui/message', { role: 'user', content: [{ type: 'text', text: `已批准：${b.title}` }] }); showToast('已批准操作'); });
-    btnNo.addEventListener('click', () => { stateBadge.className = 'tcb-badge is-danger'; stateBadge.textContent = '已拒绝'; statusText.textContent = '已取消执行'; btnOk.disabled = true; btnNo.disabled = true; postHost('ui/message', { role: 'user', content: [{ type: 'text', text: `已拒绝：${b.title}` }] }); showToast('已拒绝操作'); });
+    const btnOk = el('button', { type: 'button', class: 'tcb-btn is-primary', text: b.approveLabel || '确认执行' }), btnNo = el('button', { type: 'button', class: 'tcb-btn is-quiet', text: b.rejectLabel || '拒绝' });
+    btnOk.addEventListener('click', () => { stateBadge.className = 'tcb-badge is-ok'; stateBadge.textContent = '已批准'; statusText.textContent = '操作已确认'; btnOk.disabled = true; btnNo.disabled = true; callHost('ui/message', { role: 'user', content: [{ type: 'text', text: `已批准：${b.title}` }] }, (err) => showToast(`发送失败：${err?.message || '宿主拒绝'}`)); showToast('已批准操作'); });
+    btnNo.addEventListener('click', () => { stateBadge.className = 'tcb-badge is-danger'; stateBadge.textContent = '已拒绝'; statusText.textContent = '已取消执行'; btnOk.disabled = true; btnNo.disabled = true; callHost('ui/message', { role: 'user', content: [{ type: 'text', text: `已拒绝：${b.title}` }] }, (err) => showToast(`发送失败：${err?.message || '宿主拒绝'}`)); showToast('已拒绝操作'); });
     return el('section', { class: 'tcb-card' }, el('div', { class: 'tcb-card-head' }, el('h3', { class: 'tcb-card-title', text: b.title || '操作审批' }), stateBadge), appendRichText(el('div', { style: 'font-size:13px' }), b.summary || ''), Array.isArray(b.details) && b.details.length ? el('ul', { class: 'tcb-approval-details' }, ...b.details.map((d) => appendRichText(el('li'), d))) : null, el('div', { class: 'tcb-approval-actions' }, btnOk, btnNo, statusText));
   }
   function renderTimeline(b) {
@@ -411,7 +464,7 @@
         el('div', { class: 'tcb-step-body' }, el('div', { class: 'tcb-step-title', text: s.title + (s.time ? ` · ${s.time}` : '') }), s.desc ? appendRichText(el('div', { class: 'tcb-subtitle', style: 'margin-top:2px' }), s.desc) : null));
     }));
     let collapsed = false;
-    const toggle = b.collapsible !== false ? el('button', { type: 'button', class: 'tcb-btn', text: '折叠', onclick: (e) => { collapsed = !collapsed; list.style.display = collapsed ? 'none' : 'flex'; e.target.textContent = collapsed ? '展开' : '折叠'; } }) : null;
+    const toggle = b.collapsible !== false ? el('button', { type: 'button', class: 'tcb-btn', text: '折叠', onclick: (e) => { collapsed = !collapsed; list.style.display = collapsed ? 'none' : 'flex'; e.target.textContent = collapsed ? '展开' : '折叠'; reportSize(true); } }) : null;
     return el('section', { class: 'tcb-card' }, el('div', { class: 'tcb-card-head' }, el('h3', { class: 'tcb-card-title', text: b.title || '执行步骤' }), toggle), list);
   }
   function renderBlock(b) {
@@ -435,11 +488,25 @@
   }
   function render() {
     while (app.firstChild) app.removeChild(app.firstChild);
-    const style = html.getAttribute('data-style') || 'tcb', theme = html.getAttribute('data-theme') || 'dark', display = html.getAttribute('data-display') || 'inline';
+    if (inHostFrame && !hasExplicitSpec) {
+      topbarRefs = null;
+      app.appendChild(el('div', { class: 'tcb-empty', style: 'padding:14px', text: '正在载入界面…' }));
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => reportSize(true));
+      else reportSize(true);
+      return;
+    }
+    const style = html.getAttribute('data-style') || 'tcb', theme = html.getAttribute('data-theme') || 'dark';
+    html.setAttribute('data-collapsed', isCollapsed ? 'true' : 'false');
     const btnTcb = el('button', { type: 'button', class: 'tcb-seg-btn' + (style === 'tcb' ? ' is-active' : ''), text: 'TCB S2', onclick: () => { html.setAttribute('data-style', 'tcb'); syncTopbarState(); } });
     const btnNative = el('button', { type: 'button', class: 'tcb-seg-btn' + (style === 'native' ? ' is-active' : ''), text: 'Native', onclick: () => { html.setAttribute('data-style', 'native'); syncTopbarState(); } });
     const btnTheme = el('button', { type: 'button', class: 'tcb-btn', text: theme === 'dark' ? '亮色' : '暗色', onclick: (ev) => switchTheme((html.getAttribute('data-theme') || 'dark') === 'dark' ? 'light' : 'dark', ev.currentTarget) });
-    const btnDisplay = el('button', { type: 'button', class: 'tcb-btn', text: display === 'expanded' ? '收起' : '展开', onclick: () => { html.setAttribute('data-display', (html.getAttribute('data-display') || 'inline') === 'expanded' ? 'inline' : 'expanded'); syncTopbarState(); } });
+    const btnDisplay = el('button', { type: 'button', class: 'tcb-btn', 'aria-expanded': isCollapsed ? 'false' : 'true', text: isCollapsed ? '展开' : '收起', onclick: () => {
+      isCollapsed = !isCollapsed;
+      html.setAttribute('data-collapsed', isCollapsed ? 'true' : 'false');
+      syncTopbarState();
+      reportSize(true);
+      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => reportSize(true));
+    } });
     topbarRefs = { btnTcb, btnNative, btnTheme, btnDisplay };
     app.appendChild(el('header', { class: 'tcb-topbar' },
       el('div', { class: 'tcb-brand' }, el('h1', { class: 'tcb-title', text: currentSpec.title || 'TCBUI' }), currentSpec.badge ? el('span', { class: 'tcb-badge', text: currentSpec.badge }) : null),
@@ -448,11 +515,15 @@
         btnTheme,
         btnDisplay,
         el('button', { type: 'button', class: 'tcb-btn', text: '导出 HTML', onclick: exportCurrentHtml }))));
-    if (currentSpec.subtitle) app.appendChild(appendRichText(el('div', { class: 'tcb-subtitle', style: 'padding:0 4px' }), currentSpec.subtitle));
-    (Array.isArray(currentSpec.blocks) ? currentSpec.blocks : []).forEach((b) => { const n = renderBlock(b); if (n) app.appendChild(n); });
+    const bodyWrap = el('div', { class: 'tcb-body' });
+    if (currentSpec.subtitle) bodyWrap.appendChild(appendRichText(el('div', { class: 'tcb-subtitle', style: 'padding:0 4px' }), currentSpec.subtitle));
+    (Array.isArray(currentSpec.blocks) ? currentSpec.blocks : []).forEach((b) => { const n = renderBlock(b); if (n) bodyWrap.appendChild(n); });
     if (Array.isArray(currentSpec.promptChips) && currentSpec.promptChips.length) {
-      app.appendChild(el('div', { class: 'tcb-chips', style: 'margin-top:4px' }, ...currentSpec.promptChips.map((chip) => el('button', { type: 'button', class: 'tcb-chip', text: chip, onclick: () => { navigator.clipboard?.writeText(chip).catch(() => {}); postHost('ui/message', { role: 'user', content: [{ type: 'text', text: chip }] }); showToast(`已复制跟进建议：${chip}`); } }))));
+      bodyWrap.appendChild(el('div', { class: 'tcb-chips', style: 'margin-top:4px' }, ...currentSpec.promptChips.map((chip) => el('button', { type: 'button', class: 'tcb-chip', text: chip, onclick: () => { navigator.clipboard?.writeText(chip).catch(() => {}); callHost('ui/message', { role: 'user', content: [{ type: 'text', text: chip }] }, (err) => showToast(`发送失败：${err?.message || '宿主拒绝'}`)); showToast(`已复制跟进建议：${chip}`); } }))));
     }
+    app.appendChild(bodyWrap);
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => reportSize(true));
+    else reportSize(true);
   }
   const INIT_REQ_ID = 1;
   window.addEventListener('message', (ev) => {
@@ -462,7 +533,14 @@
       postHost('ui/notifications/initialized', {});
       const hc = msg.result.hostContext;
       if (hc && (hc.theme === 'dark' || hc.theme === 'light')) html.setAttribute('data-theme', hc.theme);
+      syncHostBg(hc);
       syncTopbarState(); return;
+    }
+    if (msg.id !== undefined && pendingHostReqs.has(msg.id)) {
+      const cb = pendingHostReqs.get(msg.id);
+      pendingHostReqs.delete(msg.id);
+      if (msg.error) cb(msg.error);
+      return;
     }
     if (msg.method === 'ping') { try { window.parent?.postMessage({ jsonrpc: '2.0', id: msg.id, result: {} }, '*'); } catch {} return; }
     if (msg.method === 'ui/notifications/host-context-changed') {
@@ -471,15 +549,16 @@
       if (p.mood) html.setAttribute('data-mood', p.mood);
       if (p.style === 'tcb' || p.style === 'native') html.setAttribute('data-style', p.style);
       if (p.displayMode === 'inline' || p.displayMode === 'expanded') html.setAttribute('data-display', p.displayMode);
+      syncHostBg(p);
       syncTopbarState(); return;
     }
     if (msg.method === 'ui/notifications/tool-input') {
       const args = msg.params?.arguments || {};
-      if (args.spec) { currentSpec = args.spec; if (args.style === 'tcb' || args.style === 'native') html.setAttribute('data-style', args.style); if (args.theme === 'dark' || args.theme === 'light') html.setAttribute('data-theme', args.theme); if (args.mood) html.setAttribute('data-mood', args.mood); render(); }
+      if (args.spec) { currentSpec = args.spec; hasExplicitSpec = true; isCollapsed = false; html.setAttribute('data-collapsed', 'false'); if (args.style === 'tcb' || args.style === 'native') html.setAttribute('data-style', args.style); if (args.theme === 'dark' || args.theme === 'light') html.setAttribute('data-theme', args.theme); if (args.mood) html.setAttribute('data-mood', args.mood); render(); }
       return;
     }
     if (msg.method === 'ui/notifications/tool-result' && msg.params?.structuredContent?.spec) {
-      const sc = msg.params.structuredContent; currentSpec = sc.spec;
+      const sc = msg.params.structuredContent; currentSpec = sc.spec; hasExplicitSpec = true; isCollapsed = false; html.setAttribute('data-collapsed', 'false');
       if (sc.style === 'tcb' || sc.style === 'native') html.setAttribute('data-style', sc.style);
       if (sc.theme === 'dark' || sc.theme === 'light') html.setAttribute('data-theme', sc.theme);
       if (sc.mood) html.setAttribute('data-mood', sc.mood);
@@ -487,11 +566,11 @@
       render();
     }
   });
-  postHostRequest(INIT_REQ_ID, 'ui/initialize', { appInfo: { name: 'tcbui', version: '1.0.1' }, protocolVersion: '2026-01-26', appCapabilities: {} });
+  postHostRequest(INIT_REQ_ID, 'ui/initialize', { appInfo: { name: 'tcbui', version: '1.0.2' }, protocolVersion: '2026-01-26', appCapabilities: {} });
   if (typeof ResizeObserver === 'function') {
-    const ro = new ResizeObserver(() => postHost('ui/notifications/size-changed', { width: Math.ceil(document.documentElement.scrollWidth), height: Math.ceil(document.documentElement.scrollHeight) }));
+    const ro = new ResizeObserver(() => reportSize());
     ro.observe(app);
   }
-  window.tcbuiRender = (spec, opts = {}) => { if (spec) currentSpec = spec; if (opts.style) html.setAttribute('data-style', opts.style); if (opts.theme === 'dark' || opts.theme === 'light') html.setAttribute('data-theme', opts.theme); if (opts.mood) html.setAttribute('data-mood', opts.mood); if (opts.displayMode) html.setAttribute('data-display', opts.displayMode); render(); };
+  window.tcbuiRender = (spec, opts = {}) => { if (spec) { currentSpec = spec; hasExplicitSpec = true; isCollapsed = false; html.setAttribute('data-collapsed', 'false'); } if (opts.style) html.setAttribute('data-style', opts.style); if (opts.theme === 'dark' || opts.theme === 'light') html.setAttribute('data-theme', opts.theme); if (opts.mood) html.setAttribute('data-mood', opts.mood); if (opts.displayMode) html.setAttribute('data-display', opts.displayMode); render(); };
   render();
 })();

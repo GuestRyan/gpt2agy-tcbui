@@ -1,4 +1,4 @@
-﻿import test from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -108,7 +108,7 @@ test('MCP stdio initialize, tools/list, resources/read, and all 4 tools work end
   try {
     const init = await client.call('initialize', { protocolVersion:'2024-11-05', capabilities:{}, clientInfo:{ name:'test', version:'1.0' } });
     assert.equal(init.result.serverInfo.name, 'tcbui');
-    assert.equal(init.result.serverInfo.version, '1.0.1');
+    assert.equal(init.result.serverInfo.version, '1.0.2');
     assert.deepEqual((await client.call('tools/list')).result.tools.map((t)=>t.name).sort(), ['export_tcbui_html','list_tcbui_templates','render_tcbui','validate_tcbui']);
     const readRes = await client.call('resources/read', { uri:'ui://tcbui/app' });
     assert.equal(readRes.result.contents[0].mimeType, 'text/html;profile=mcp-app');
@@ -152,4 +152,311 @@ test('MCP stdio initialize, tools/list, resources/read, and all 4 tools work end
 
 test('rules/AGENTS.md stays compact (< 1.5 KB)', () => {
   assert.ok(fs.statSync(path.join(rootDir, 'rules', 'AGENTS.md')).size < 1536);
+});
+
+test('v1.0.2 de-AI-slop: asymmetric featured, single primary action, segmented picker', async () => {
+  const html = fs.readFileSync(appHtmlPath, 'utf8');
+  const css = /<style id="tcbui-styles">([\s\S]*?)<\/style>/.exec(html)[1];
+  for (const m of ['is-featured','tcb-btn.is-quiet','tcb-segmented','tcb-segment-option','tcb-eyebrow:empty','tcb-badge:empty','border-left:1px solid var(--border)']) assert.ok(css.includes(m), `missing CSS ${m}`);
+  const client = createMcpClient();
+  try {
+    const tpls = await client.call('tools/call', { name:'list_tcbui_templates', arguments:{} });
+    const t = tpls.result.structuredContent.templates;
+    assert.equal(t.cards.items[0].featured, true);
+    assert.equal(t.form.fields[0].visual, true);
+    assert.equal(t.alert.actions.filter((a) => a.primary).length, 1);
+  } finally { client.close(); }
+  const js = /<script id="tcbui-runtime">([\s\S]*?)<\/script>/.exec(html)[1];
+  let handler = null;
+  const makeNode = (tag) => ({ tagName:tag, className:'', textContent:'', style:{}, children:[], attrs:{}, appendChild(c){this.children.push(c);return c;}, removeChild(c){const i=this.children.indexOf(c);if(i>=0)this.children.splice(i,1);}, setAttribute(k,v){this.attrs[k]=v;}, getAttribute(k){return this.attrs[k]??null;}, removeAttribute(k){delete this.attrs[k];}, addEventListener(){}, get firstChild(){return this.children[0]||null;}, getBoundingClientRect(){return{left:0,top:0,width:100,height:40};}, classList:{add(){},remove(){}} });
+  const docEl = makeNode('html'); docEl.setAttribute('data-style','tcb'); docEl.setAttribute('data-theme','dark'); docEl.setAttribute('data-motion','full');
+  const appNode = makeNode('main'), toastNode = makeNode('div'), specNode = makeNode('script'); specNode.textContent = 'null';
+  const ctx = { document:{ documentElement:docEl, getElementById:(id)=>id==='tcbui-app'?appNode:id==='tcbui-toast'?toastNode:id==='tcbui-initial-spec'?specNode:null, createElement:makeNode, createElementNS:(_ns,t)=>makeNode(t), createTextNode:(t)=>({textContent:t}) }, window:{ innerWidth:1024, innerHeight:768, addEventListener:(ev,fn)=>{if(ev==='message')handler=fn;}, parent:{ postMessage:()=>{} } }, navigator:{}, ResizeObserver:class{observe(){}}, setTimeout:()=>1, clearTimeout:()=>{} };
+  ctx.window.document = ctx.document;
+  vm.runInNewContext(js, ctx);
+  const spec = {
+    title:'v1.0.2 验证',
+    blocks:[
+      { type:'cards', title:'重点分层', layout:'bento', items:[{title:'重点',desc:'主卡',featured:true},{title:'常规',desc:'次卡'}] },
+      { type:'alert', tone:'info', title:'信息提示', message:'无空徽标', actions:[{label:'确认',primary:true},{label:'稍后'}] },
+      { type:'form', title:'分段', fields:[{id:'env',label:'环境',kind:'select',value:'staging',options:[{label:'预发',value:'staging'},{label:'生产',value:'prod'},{label:'灰度',value:'canary'}]}] },
+    ],
+  };
+  handler({ data:{ jsonrpc:'2.0', method:'ui/notifications/tool-input', params:{ arguments:{ spec } } } });
+  const all = [];
+  const walkNodes = (n) => { all.push(n); for (const c of n.children || []) walkNodes(c); };
+  walkNodes(appNode);
+  const subcards = all.filter((n) => String(n.className).includes('tcb-subcard'));
+  assert.equal(subcards.length, 2);
+  assert.ok(subcards[0].className.includes('is-featured') && !subcards[1].className.includes('is-featured'));
+  const seg = all.find((n) => String(n.className).includes('tcb-segmented'));
+  assert.ok(seg, 'missing segmented picker');
+  assert.equal(seg.children.filter((n) => String(n.className).includes('tcb-segment-option')).length, 3);
+  assert.ok(seg.children[0].className.includes('is-active'));
+  const alertActions = all.filter((n) => String(n.className).includes('tcb-alert-actions'));
+  assert.ok(alertActions.length >= 1);
+  const btns = alertActions[0].children;
+  assert.equal(btns.filter((n) => String(n.className).includes('is-primary')).length, 1);
+  assert.ok(btns[1].className.includes('is-quiet'));
+  assert.equal(all.filter((n) => String(n.className).includes('tcb-badge')).length, 0, 'info alert must not render an empty tone badge');
+});
+
+test('SEP-1865 interactive requests carry unique numeric ids while notifications omit id', () => {
+  const html = fs.readFileSync(appHtmlPath, 'utf8');
+  const js = /<script id="tcbui-runtime">([\s\S]*?)<\/script>/.exec(html)[1];
+  const sent = [];
+  let handler = null;
+  let roCb = null;
+  const makeNode = (tag) => {
+    const node = {
+      tagName: tag,
+      className: '',
+      textContent: '',
+      style: {},
+      children: [],
+      attrs: {},
+      listeners: {},
+      appendChild(c) { this.children.push(c); return c; },
+      removeChild(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); },
+      setAttribute(k, v) { this.attrs[k] = v; },
+      getAttribute(k) { return this.attrs[k] ?? null; },
+      removeAttribute(k) { delete this.attrs[k]; },
+      addEventListener(ev, fn) { (this.listeners[ev] ||= []).push(fn); },
+      click() { for (const fn of this.listeners.click || []) fn({ currentTarget: this, target: this }); },
+      get firstChild() { return this.children[0] || null; },
+      getBoundingClientRect() { return { left: 0, top: 0, width: 100, height: 40 }; },
+      classList: { add() {}, remove() {} },
+    };
+    return node;
+  };
+  const docEl = makeNode('html'); docEl.setAttribute('data-style', 'tcb'); docEl.setAttribute('data-theme', 'dark'); docEl.setAttribute('data-motion', 'full');
+  const appNode = makeNode('main'), toastNode = makeNode('div'), specNode = makeNode('script'); specNode.textContent = 'null';
+  const ctx = {
+    document: { documentElement: docEl, getElementById: (id) => id === 'tcbui-app' ? appNode : id === 'tcbui-toast' ? toastNode : id === 'tcbui-initial-spec' ? specNode : null, createElement: makeNode, createElementNS: (_ns, t) => makeNode(t), createTextNode: (t) => ({ textContent: t }) },
+    window: { innerWidth: 1024, innerHeight: 768, addEventListener: (ev, fn) => { if (ev === 'message') handler = fn; }, parent: { postMessage: (m) => sent.push(m) } },
+    navigator: {},
+    ResizeObserver: class { constructor(cb) { roCb = cb; } observe() {} },
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+  };
+  ctx.window.document = ctx.document;
+  vm.runInNewContext(js, ctx);
+  handler({ data: { jsonrpc: '2.0', id: sent[0].id, result: { hostContext: { theme: 'dark' } } } });
+  if (roCb) roCb();
+  const spec = {
+    title: '协议 ID 回归',
+    blocks: [
+      { type: 'alert', tone: 'info', title: '操作', message: '点主按钮', actions: [{ label: '触发消息', primary: true, action: 'ping_msg', text: '测试消息' }] },
+      { type: 'approval', title: '审批项', risk: 'low', summary: '测试审批', approveLabel: '同意执行', rejectLabel: '取消' },
+      { type: 'form', title: '参数配置', fields: [{ id: 'env', label: '环境', kind: 'text', value: 'prod' }], submitLabel: '提交配置' },
+    ],
+    promptChips: ['继续检查'],
+  };
+  handler({ data: { jsonrpc: '2.0', method: 'ui/notifications/tool-input', params: { arguments: { spec } } } });
+  const all = [];
+  const walkNodes = (n) => { all.push(n); for (const c of n.children || []) walkNodes(c); };
+  walkNodes(appNode);
+  const byText = (txt) => all.find((n) => n.tagName === 'button' && n.textContent === txt);
+  byText('触发消息').click();
+  byText('同意执行').click();
+  byText('提交配置').click();
+  byText('继续检查').click();
+  const reqs = sent.filter((m) => m.method === 'ui/message' || m.method === 'ui/update-model-context');
+  assert.equal(reqs.filter((m) => m.method === 'ui/message').length, 3);
+  const ctxReqs = reqs.filter((m) => m.method === 'ui/update-model-context');
+  assert.equal(ctxReqs.length, 1);
+  assert.equal(ctxReqs[0].params.content[0]._meta['com.google.antigravity/ui'].label, '参数配置');
+  const ids = reqs.map((m) => m.id);
+  for (const id of ids) assert.ok(typeof id === 'number' && id >= 2, `invalid request id: ${id}`);
+  assert.equal(new Set(ids).size, ids.length, 'request ids must be unique');
+  const notifs = sent.filter((m) => m.method === 'ui/notifications/initialized' || m.method === 'ui/notifications/size-changed');
+  assert.ok(notifs.length >= 2);
+  for (const n of notifs) assert.equal(n.id, undefined, `notification ${n.method} must omit id`);
+});
+
+test('inline height auto-shrinks from #tcbui-app content and omits DEFAULT_SPEC pre-inflation in host iframe', () => {
+  const html = fs.readFileSync(appHtmlPath, 'utf8');
+  const css = /<style id="tcbui-styles">([\s\S]*?)<\/style>/.exec(html)[1];
+  assert.ok(!css.includes('html, body { margin:0; min-height:100%'), 'html, body must not enforce min-height:100%');
+  assert.ok(css.includes('height:auto; min-height:0;'), 'html, body must allow auto shrinking');
+  const js = /<script id="tcbui-runtime">([\s\S]*?)<\/script>/.exec(html)[1];
+  const sent = [];
+  let handler = null;
+  let roCb = null;
+  let curH = 60;
+  const makeNode = (tag) => ({
+    tagName: tag,
+    className: '',
+    textContent: '',
+    style: {},
+    children: [],
+    attrs: {},
+    appendChild(c) { this.children.push(c); return c; },
+    removeChild(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); },
+    setAttribute(k, v) { this.attrs[k] = v; },
+    getAttribute(k) { return this.attrs[k] ?? null; },
+    removeAttribute(k) { delete this.attrs[k]; },
+    addEventListener() {},
+    get firstChild() { return this.children[0] || null; },
+    getBoundingClientRect() { return { left: 0, top: 0, width: 640, height: curH }; },
+    classList: { add() {}, remove() {} },
+  });
+  const docEl = makeNode('html');
+  docEl.setAttribute('data-style', 'tcb');
+  docEl.setAttribute('data-theme', 'dark');
+  docEl.setAttribute('data-motion', 'full');
+  docEl.scrollWidth = 640;
+  docEl.scrollHeight = 800; // simulate inflated iframe viewport
+  const appNode = makeNode('main');
+  Object.defineProperty(appNode, 'scrollHeight', { get: () => curH });
+  Object.defineProperty(appNode, 'scrollWidth', { get: () => 640 });
+  const toastNode = makeNode('div');
+  const specNode = makeNode('script');
+  specNode.textContent = 'null';
+  const ctx = {
+    document: { documentElement: docEl, getElementById: (id) => id === 'tcbui-app' ? appNode : id === 'tcbui-toast' ? toastNode : id === 'tcbui-initial-spec' ? specNode : null, createElement: makeNode, createElementNS: (_ns, t) => makeNode(t), createTextNode: (t) => ({ textContent: t }) },
+    window: { innerWidth: 640, innerHeight: 800, addEventListener: (ev, fn) => { if (ev === 'message') handler = fn; }, parent: { postMessage: (m) => sent.push(m) } },
+    navigator: {},
+    ResizeObserver: class { constructor(cb) { roCb = cb; } observe() {} },
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+  };
+  ctx.window.document = ctx.document;
+  vm.runInNewContext(js, ctx);
+  const allInitial = [];
+  const walk = (n, acc) => { acc.push(n); for (const c of n.children || []) walk(c, acc); };
+  walk(appNode, allInitial);
+  assert.ok(!allInitial.some((n) => String(n.className).includes('tcb-hero-card')), 'host iframe must not pre-render DEFAULT_SPEC');
+  assert.ok(allInitial.some((n) => String(n.className).includes('tcb-empty')), 'host iframe should render lightweight placeholder initially');
+
+  curH = 720;
+  handler({ data: { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: { spec: { title: '高卡', blocks: [{ type: 'alert', title: '高', message: 'A' }] } } } } });
+  let sizeEvents = sent.filter((m) => m.method === 'ui/notifications/size-changed');
+  assert.equal(sizeEvents[sizeEvents.length - 1].params.height, 720);
+
+  curH = 380; // shorter card while docEl.scrollHeight remains 800
+  handler({ data: { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: { spec: { title: '矮卡', blocks: [{ type: 'alert', title: '矮', message: 'B' }] } } } } });
+  if (roCb) roCb();
+  sizeEvents = sent.filter((m) => m.method === 'ui/notifications/size-changed');
+  assert.equal(sizeEvents[sizeEvents.length - 1].params.height, 380, 'height must shrink to #tcbui-app content height despite docEl.scrollHeight=800');
+});
+
+test('host iframe edge feathering sets data-host, syncs --host-bg and masks .tcb-aurora', () => {
+  const html = fs.readFileSync(appHtmlPath, 'utf8');
+  const css = /<style id="tcbui-styles">([\s\S]*?)<\/style>/.exec(html)[1];
+  for (const m of ['html[data-host="true"]', 'mask-composite:intersect', '-webkit-mask-composite:source-in', 'var(--host-bg, transparent)']) {
+    assert.ok(css.includes(m), `missing feathering CSS marker: ${m}`);
+  }
+  const js = /<script id="tcbui-runtime">([\s\S]*?)<\/script>/.exec(html)[1];
+  const sent = [];
+  const cssVars = {};
+  let handler = null;
+  const makeNode = (tag) => ({
+    tagName: tag,
+    className: '',
+    textContent: '',
+    style: { setProperty(k, v) { cssVars[k] = v; }, removeProperty(k) { delete cssVars[k]; } },
+    children: [],
+    attrs: {},
+    appendChild(c) { this.children.push(c); return c; },
+    removeChild(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); },
+    setAttribute(k, v) { this.attrs[k] = v; },
+    getAttribute(k) { return this.attrs[k] ?? null; },
+    removeAttribute(k) { delete this.attrs[k]; },
+    addEventListener() {},
+    get firstChild() { return this.children[0] || null; },
+    getBoundingClientRect() { return { left: 0, top: 0, width: 640, height: 120 }; },
+    classList: { add() {}, remove() {} },
+  });
+  const docEl = makeNode('html');
+  docEl.setAttribute('data-style', 'tcb');
+  docEl.setAttribute('data-theme', 'dark');
+  docEl.setAttribute('data-motion', 'full');
+  const appNode = makeNode('main'), toastNode = makeNode('div'), specNode = makeNode('script'); specNode.textContent = 'null';
+  const ctx = {
+    document: { documentElement: docEl, getElementById: (id) => id === 'tcbui-app' ? appNode : id === 'tcbui-toast' ? toastNode : id === 'tcbui-initial-spec' ? specNode : null, createElement: makeNode, createElementNS: (_ns, t) => makeNode(t), createTextNode: (t) => ({ textContent: t }) },
+    window: { innerWidth: 640, innerHeight: 400, addEventListener: (ev, fn) => { if (ev === 'message') handler = fn; }, parent: { postMessage: (m) => sent.push(m) } },
+    navigator: {},
+    ResizeObserver: class { observe() {} },
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+  };
+  ctx.window.document = ctx.document;
+  vm.runInNewContext(js, ctx);
+  assert.equal(docEl.getAttribute('data-host'), 'true');
+  handler({ data: { jsonrpc: '2.0', id: sent[0].id, result: { hostContext: { theme: 'dark', styles: { variables: { '--color-background-primary': '#0d0d0d' } } } } } });
+  assert.equal(cssVars['--host-bg'], '#0d0d0d');
+});
+
+test('topbar collapse/expand button toggles data-collapsed, label and reports resized height', () => {
+  const html = fs.readFileSync(appHtmlPath, 'utf8');
+  const css = /<style id="tcbui-styles">([\s\S]*?)<\/style>/.exec(html)[1];
+  for (const m of ['.tcb-body', 'html[data-collapsed="true"] .tcb-body { display:none; }', 'html[data-collapsed="true"] .tcb-topbar { position:static; }']) {
+    assert.ok(css.includes(m), `missing collapse CSS: ${m}`);
+  }
+  const js = /<script id="tcbui-runtime">([\s\S]*?)<\/script>/.exec(html)[1];
+  const sent = [];
+  let handler = null;
+  let curH = 460;
+  const makeNode = (tag) => ({
+    tagName: tag,
+    className: '',
+    textContent: '',
+    style: { setProperty() {}, removeProperty() {} },
+    children: [],
+    attrs: {},
+    listeners: {},
+    appendChild(c) { this.children.push(c); return c; },
+    removeChild(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); },
+    setAttribute(k, v) { this.attrs[k] = v; },
+    getAttribute(k) { return this.attrs[k] ?? null; },
+    removeAttribute(k) { delete this.attrs[k]; },
+    addEventListener(ev, fn) { (this.listeners[ev] ||= []).push(fn); },
+    click() { for (const fn of this.listeners.click || []) fn({ currentTarget: this, target: this }); },
+    get firstChild() { return this.children[0] || null; },
+    getBoundingClientRect() { return { left: 0, top: 0, width: 640, height: curH }; },
+    classList: { add() {}, remove() {} },
+  });
+  const docEl = makeNode('html');
+  docEl.setAttribute('data-style', 'tcb');
+  docEl.setAttribute('data-theme', 'dark');
+  docEl.setAttribute('data-motion', 'full');
+  const appNode = makeNode('main');
+  Object.defineProperty(appNode, 'scrollHeight', { get: () => curH });
+  Object.defineProperty(appNode, 'scrollWidth', { get: () => 640 });
+  const toastNode = makeNode('div'), specNode = makeNode('script'); specNode.textContent = 'null';
+  const ctx = {
+    document: { documentElement: docEl, getElementById: (id) => id === 'tcbui-app' ? appNode : id === 'tcbui-toast' ? toastNode : id === 'tcbui-initial-spec' ? specNode : null, createElement: makeNode, createElementNS: (_ns, t) => makeNode(t), createTextNode: (t) => ({ textContent: t }) },
+    window: { innerWidth: 640, innerHeight: 500, addEventListener: (ev, fn) => { if (ev === 'message') handler = fn; }, parent: { postMessage: (m) => sent.push(m) } },
+    navigator: {},
+    ResizeObserver: class { observe() {} },
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+  };
+  ctx.window.document = ctx.document;
+  vm.runInNewContext(js, ctx);
+  handler({ data: { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: { spec: { title: '折叠实测', blocks: [{ type: 'alert', title: '提示', message: '内容' }] } } } } });
+  const all = [];
+  const walk = (n) => { all.push(n); for (const c of n.children || []) walk(c); };
+  walk(appNode);
+  assert.ok(all.some((n) => String(n.className).includes('tcb-body')), 'missing .tcb-body wrapper');
+  assert.equal(docEl.getAttribute('data-collapsed'), 'false');
+  const btn = all.find((n) => n.tagName === 'button' && n.textContent === '收起');
+  assert.ok(btn, 'default topbar button label must be 收起');
+
+  curH = 76;
+  btn.click();
+  assert.equal(docEl.getAttribute('data-collapsed'), 'true');
+  assert.equal(btn.textContent, '展开');
+  assert.equal(btn.getAttribute('aria-expanded'), 'false');
+  let sizeEvents = sent.filter((m) => m.method === 'ui/notifications/size-changed');
+  assert.equal(sizeEvents[sizeEvents.length - 1].params.height, 76);
+
+  curH = 460;
+  btn.click();
+  assert.equal(docEl.getAttribute('data-collapsed'), 'false');
+  assert.equal(btn.textContent, '收起');
+  assert.equal(btn.getAttribute('aria-expanded'), 'true');
+  sizeEvents = sent.filter((m) => m.method === 'ui/notifications/size-changed');
+  assert.equal(sizeEvents[sizeEvents.length - 1].params.height, 460);
 });

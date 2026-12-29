@@ -5,3 +5,4 @@
 - 内置组件：`hero`/`weather`、`kpi`/`metrics`、`carousel`、`comparison`、`chart`、`table`、`form`、`approval`、`timeline`/`thinking`、`cards`/`list`。
 - 字段不确定时按需调用 `list_tcbui_templates` 或 `validate_tcbui`；单文件离线交付调用 `export_tcbui_html`。
 - 安全底线：禁止在表单或审批卡中索取密码、Token、API Key 或私钥；严禁注入脚本。
+- 去 AI 味：禁装饰性 Emoji 与编造数字，标签只给稀缺信息，每屏一个重点；用 `featured`/`span` 做非对称重点卡，`actions` 仅保留一个主按钮，选项 ≤5 的表单字段用可视化分段。
