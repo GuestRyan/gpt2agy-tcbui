@@ -108,7 +108,7 @@ test('MCP stdio initialize, tools/list, resources/read, and all 4 tools work end
   try {
     const init = await client.call('initialize', { protocolVersion:'2024-11-05', capabilities:{}, clientInfo:{ name:'test', version:'1.0' } });
     assert.equal(init.result.serverInfo.name, 'tcbui');
-    assert.equal(init.result.serverInfo.version, '1.0.2');
+    assert.equal(init.result.serverInfo.version, '1.0.3');
     assert.deepEqual((await client.call('tools/list')).result.tools.map((t)=>t.name).sort(), ['export_tcbui_html','list_tcbui_templates','render_tcbui','validate_tcbui']);
     const readRes = await client.call('resources/read', { uri:'ui://tcbui/app' });
     assert.equal(readRes.result.contents[0].mimeType, 'text/html;profile=mcp-app');
@@ -459,4 +459,124 @@ test('topbar collapse/expand button toggles data-collapsed, label and reports re
   assert.equal(btn.getAttribute('aria-expanded'), 'true');
   sizeEvents = sent.filter((m) => m.method === 'ui/notifications/size-changed');
   assert.equal(sizeEvents[sizeEvents.length - 1].params.height, 460);
+});
+
+test('inline code pills and bento/grid containers wrap long unbroken paths cleanly', () => {
+  const html = fs.readFileSync(appHtmlPath, 'utf8');
+  const css = /<style id="tcbui-styles">([\s\S]*?)<\/style>/.exec(html)[1];
+  const rule = (selector) => {
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const m = new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]*)\\}`).exec(css);
+    assert.ok(m, `missing CSS rule for ${selector}`);
+    return m[1];
+  };
+  const inlineCode = rule('.tcb-inline-code');
+  for (const prop of ['display:inline-block', 'max-width:100%', 'overflow-wrap:anywhere', 'word-break:break-word']) {
+    assert.ok(inlineCode.includes(prop), `.tcb-inline-code missing ${prop}`);
+  }
+  for (const sel of ['.tcb-subcard', '.tcb-subtitle', '.tcb-step-body', '.tcb-comp-col']) {
+    const body = rule(sel);
+    assert.ok(body.includes('min-width:0'), `${sel} missing min-width:0`);
+    assert.ok(body.includes('overflow-wrap:anywhere'), `${sel} missing overflow-wrap:anywhere`);
+  }
+  assert.ok(rule('.tcb-bento').includes('minmax(min(210px,100%),1fr)'), '.tcb-bento missing safe minmax');
+});
+
+test('server validate_tcbui and render_tcbui reject malformed table, cards body, and alert level/text with hints', async () => {
+  const client = createMcpClient();
+  try {
+    const badTable = {
+      title: '错误表格',
+      blocks: [{ type: 'table', columns: [{ key: 'a', label: 'A' }], rows: [{ a: '1' }] }],
+    };
+    const vt = await client.call('tools/call', { name: 'validate_tcbui', arguments: { spec: badTable } });
+    assert.equal(vt.result.isError, true);
+    assert.ok(vt.result.structuredContent.errors.some((e) => e.includes('columns[0]')));
+    assert.ok(vt.result.structuredContent.errors.some((e) => e.includes('rows[0]')));
+    assert.ok(vt.result.structuredContent.hints.some((h) => h.includes('字符串数组')));
+    assert.ok(vt.result.structuredContent.hints.some((h) => h.includes('二维数组')));
+
+    const rt = await client.call('tools/call', { name: 'render_tcbui', arguments: { spec: badTable } });
+    assert.equal(rt.result.isError, true);
+
+    const badMisc = {
+      title: '错误字段',
+      blocks: [
+        { type: 'cards', items: [{ title: '卡片', body: '错用 body' }] },
+        { type: 'callout', level: 'ok', text: '错用 level/text' },
+        { type: 'kpi', items: [{ label: '缺值' }] },
+        { type: 'timeline', steps: [{ desc: '缺标题' }] },
+        { type: 'chart', data: [{ label: 'Q1', value: 'bad' }] },
+        { type: 'form', fields: [{ label: '缺 id' }] },
+      ],
+    };
+    const vmRes = await client.call('tools/call', { name: 'validate_tcbui', arguments: { spec: badMisc } });
+    assert.equal(vmRes.result.isError, true);
+    const errs = vmRes.result.structuredContent.errors.join(' | ');
+    for (const kw of ['body', 'level', 'text', 'label 与 value', 'title', '数值 value', '非空字符串 id']) {
+      assert.ok(errs.includes(kw), `missing error keyword ${kw}: ${errs}`);
+    }
+  } finally { client.close(); }
+});
+
+test('client runtime normalizes malformed table/cards/alert and isolates throwing blocks without blank screen', () => {
+  const html = fs.readFileSync(appHtmlPath, 'utf8');
+  const js = /<script id="tcbui-runtime">([\s\S]*?)<\/script>/.exec(html)[1];
+  const sent = [];
+  let handler = null;
+  const makeNode = (tag) => ({
+    tagName: tag,
+    className: '',
+    textContent: '',
+    style: {},
+    children: [],
+    attrs: {},
+    appendChild(c) { this.children.push(c); return c; },
+    removeChild(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); },
+    setAttribute(k, v) { this.attrs[k] = v; },
+    getAttribute(k) { return this.attrs[k] ?? null; },
+    removeAttribute(k) { delete this.attrs[k]; },
+    addEventListener() {},
+    get firstChild() { return this.children[0] || null; },
+    getBoundingClientRect() { return { left: 0, top: 0, width: 640, height: 320 }; },
+    classList: { add() {}, remove() {} },
+  });
+  const docEl = makeNode('html'); docEl.setAttribute('data-style', 'tcb'); docEl.setAttribute('data-theme', 'dark'); docEl.setAttribute('data-motion', 'full');
+  const appNode = makeNode('main'); Object.defineProperty(appNode, 'scrollHeight', { get: () => 320 }); Object.defineProperty(appNode, 'scrollWidth', { get: () => 640 });
+  const toastNode = makeNode('div'), specNode = makeNode('script'); specNode.textContent = 'null';
+  const ctx = {
+    document: { documentElement: docEl, getElementById: (id) => id === 'tcbui-app' ? appNode : id === 'tcbui-toast' ? toastNode : id === 'tcbui-initial-spec' ? specNode : null, createElement: makeNode, createElementNS: (_ns, t) => makeNode(t), createTextNode: (t) => ({ textContent: t }) },
+    window: { innerWidth: 640, innerHeight: 400, addEventListener: (ev, fn) => { if (ev === 'message') handler = fn; }, parent: { postMessage: (m) => sent.push(m) } },
+    navigator: {},
+    ResizeObserver: class { observe() {} },
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+  };
+  ctx.window.document = ctx.document;
+  vm.runInNewContext(js, ctx);
+  sent.length = 0;
+
+  const malformed = {
+    title: '容错回归',
+    blocks: [
+      { type: 'table', title: '对象行表', columns: [{ key: 'item', label: '项目' }, { key: 'res', label: '结果' }], rows: [{ item: '实测', res: '通过' }], statusCol: 1 },
+      { type: 'cards', title: '兼容正文', items: [{ title: '卡1', body: '来自 `body` 的内容' }] },
+      { type: 'callout', level: 'ok', text: '兼容提示正文' },
+      { type: 'comparison', items: [{ title: '异常块', get features() { throw new Error('boom-block'); } }] },
+    ],
+  };
+  assert.doesNotThrow(() => {
+    handler({ data: { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: { structuredContent: { spec: malformed } } } });
+  });
+  const texts = [];
+  const walkText = (n) => {
+    if (n && typeof n.textContent === 'string' && n.textContent) texts.push(n.textContent);
+    for (const c of n?.children || []) walkText(c);
+  };
+  walkText(appNode);
+  const allText = texts.join(' ');
+  for (const kw of ['项目', '实测', '通过', '来自 ', 'body', '兼容提示正文', '区块渲染异常（comparison）', 'boom-block']) {
+    assert.ok(allText.includes(kw), `missing rendered fallback text "${kw}" in: ${allText}`);
+  }
+  assert.ok(sent.some((m) => m.method === 'ui/notifications/size-changed' && m.params.height === 320));
 });

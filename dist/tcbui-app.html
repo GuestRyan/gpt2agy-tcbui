@@ -97,15 +97,15 @@ html[data-collapsed="true"] .tcb-topbar { position:static; }
 html[data-style="tcb"] .tcb-topbar { background:radial-gradient(240px circle at var(--mood-beam-x) 50%, var(--mood-rail-wash), transparent 72%), var(--rail-bg); transition:--mood-beam-x 240ms var(--ease-out), --mood-rail-wash 600ms var(--ease-fluid); }
 .tcb-brand { display:flex; align-items:center; gap:8px; min-width:0; }
 .tcb-title { margin:0; font-size:14.5px; font-weight:650; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.tcb-subtitle { font-size:12px; color:var(--muted); }
+.tcb-subtitle { font-size:12px; color:var(--muted); min-width:0; overflow-wrap:anywhere; }
 .tcb-eyebrow { font-size:11px; font-weight:600; letter-spacing:0.03em; color:var(--muted); text-transform:uppercase; }
 .tcb-num { font-variant-numeric:tabular-nums; }
-.tcb-badge { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:600; background:var(--accent-soft); color:var(--accent); border:1px solid rgba(96,165,250,0.25); font-variant-numeric:tabular-nums; white-space:nowrap; }
+.tcb-badge { display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:6px; font-size:11px; font-weight:600; background:var(--accent-soft); color:var(--accent); border:1px solid rgba(96,165,250,0.25); font-variant-numeric:tabular-nums; white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis; }
 .tcb-badge.is-ok { background:rgba(63,185,80,0.14); color:var(--ok); border-color:rgba(63,185,80,0.30); }
 .tcb-badge.is-warn { background:rgba(245,158,11,0.14); color:var(--warn); border-color:rgba(245,158,11,0.30); }
 .tcb-badge.is-danger { background:rgba(248,81,73,0.14); color:var(--danger); border-color:rgba(248,81,73,0.32); }
 .tcb-badge.is-flat { background:var(--surface-2); color:var(--muted); border-color:var(--border); }
-.tcb-inline-code { font-family:var(--font-mono); font-size:0.9em; padding:1px 5px; border-radius:6px; background:var(--code-bg); border:1px solid var(--border); color:var(--text); }
+.tcb-inline-code { display:inline-block; max-width:100%; vertical-align:baseline; font-family:var(--font-mono); font-size:0.9em; line-height:1.35; padding:1px 5px; border-radius:6px; background:var(--code-bg); border:1px solid var(--border); color:var(--text); overflow-wrap:anywhere; word-break:break-word; }
 .tcb-controls { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
 .tcb-seg { display:inline-flex; padding:2px; border-radius:9px; border:1px solid var(--border); background:var(--surface-2); }
 .tcb-seg-btn { border:0; background:transparent; color:var(--muted); font-family:inherit; font-size:11.5px; font-weight:600; padding:4px 10px; border-radius:7px; cursor:pointer; transition:color 160ms var(--ease-out), background-color 160ms var(--ease-out); }
@@ -116,10 +116,10 @@ html[data-style="tcb"] .tcb-topbar { background:radial-gradient(240px circle at 
 @media (hover:hover) and (pointer:fine) { .tcb-btn:hover:not(:disabled) { transform:translate3d(0,-1.5px,0); } }
 .tcb-btn:active:not(:disabled) { transform:scale(0.97); }
 .tcb-btn:disabled { opacity:0.55; cursor:not-allowed; }
-.tcb-card { position:relative; overflow:hidden; background:var(--card-bg); border:1px solid var(--border); border-radius:12px; box-shadow:var(--card-shadow); padding:14px 16px; animation:tcbCardIn 240ms var(--ease-out) both; }
+.tcb-card { position:relative; min-width:0; overflow:hidden; overflow-wrap:anywhere; background:var(--card-bg); border:1px solid var(--border); border-radius:12px; box-shadow:var(--card-shadow); padding:14px 16px; animation:tcbCardIn 240ms var(--ease-out) both; }
 @keyframes tcbCardIn { from { opacity:0; transform:translate3d(0,8px,0); } to { opacity:1; transform:translate3d(0,0,0); } }
 .tcb-card-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
-.tcb-card-title { margin:0; font-size:13.5px; font-weight:650; }
+.tcb-card-title { margin:0; font-size:13.5px; font-weight:650; min-width:0; overflow-wrap:anywhere; }
 .tcb-hero-card::before { content:""; position:absolute; top:-60px; right:-60px; width:240px; height:240px; pointer-events:none; background:radial-gradient(circle, var(--mood-orb-1), transparent 68%); }
 html[data-style="native"] .tcb-hero-card::before { opacity:0; }
 .tcb-hero { position:relative; display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap; }
@@ -130,8 +130,8 @@ html[data-style="native"] .tcb-hero-card::before { opacity:0; }
 .tcb-hero-stat { display:flex; flex-direction:column; font-size:12px; }
 .tcb-hero-stat span:first-child { color:var(--muted); }
 .tcb-hero-stat span:last-child { font-weight:650; font-variant-numeric:tabular-nums; }
-.tcb-kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:10px; }
-.tcb-kpi { position:relative; overflow:hidden; background:transparent; border:0; border-top:1px solid var(--border); border-radius:0; padding:12px 2px 0; display:flex; flex-direction:column; gap:6px; }
+.tcb-kpi-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr)); gap:10px; }
+.tcb-kpi { position:relative; min-width:0; overflow:hidden; background:transparent; border:0; border-top:1px solid var(--border); border-radius:0; padding:12px 2px 0; display:flex; flex-direction:column; gap:6px; }
 .tcb-kpi-label { font-size:11.5px; color:var(--muted); font-weight:500; }
 .tcb-kpi-main { display:flex; align-items:baseline; gap:3px; font-variant-numeric:tabular-nums; }
 .tcb-kpi-val { font-size:24px; font-weight:750; letter-spacing:-0.02em; line-height:1.1; }
@@ -139,7 +139,7 @@ html[data-style="native"] .tcb-hero-card::before { opacity:0; }
 .tcb-kpi-spark { display:block; width:100%; margin:4px 0 0; height:34px; }
 .tcb-carousel-outer { position:relative; }
 .tcb-carousel-track { display:flex; gap:11px; overflow-x:auto; scroll-snap-type:x mandatory; padding:2px 2px 6px; scroll-behavior:smooth; }
-.tcb-carousel-item { flex:0 0 248px; scroll-snap-align:start; background:var(--input-bg); border:1px solid var(--border); border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:8px; }
+.tcb-carousel-item { flex:0 0 248px; min-width:0; overflow-wrap:anywhere; scroll-snap-align:start; background:var(--input-bg); border:1px solid var(--border); border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:8px; }
 .tcb-carousel-eyebrow { display:flex; justify-content:space-between; align-items:center; gap:6px; font-size:11.5px; color:var(--muted); font-weight:600; }
 .tcb-carousel-facts { display:flex; flex-direction:column; border-top:1px solid var(--border); padding-top:6px; gap:5px; }
 .tcb-fact-row { display:flex; justify-content:space-between; align-items:center; gap:8px; font-size:12px; padding-bottom:4px; border-bottom:1px dashed var(--border); }
@@ -148,11 +148,11 @@ html[data-style="native"] .tcb-hero-card::before { opacity:0; }
 .tcb-fact-row span:last-child { font-weight:600; font-variant-numeric:tabular-nums; text-align:right; }
 .tcb-circle-nav { width:30px; height:30px; border-radius:8px; border:1px solid var(--border); background:var(--surface-2); color:var(--text); cursor:pointer; display:inline-flex; align-items:center; justify-content:center; font-size:14px; transition:transform 140ms var(--ease-out), border-color 140ms var(--ease-out), background-color 140ms var(--ease-out); }
 @media (hover:hover) and (pointer:fine) { .tcb-circle-nav:hover { border-color:var(--accent); background:var(--accent-soft); transform:translate3d(0,-1px,0); } }
-.tcb-comp-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; }
-.tcb-comp-col { background:transparent; border:0; border-left:1px solid var(--border); border-radius:0; padding:2px 14px; display:flex; flex-direction:column; gap:8px; }
+.tcb-comp-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); gap:10px; }
+.tcb-comp-col { min-width:0; overflow-wrap:anywhere; background:transparent; border:0; border-left:1px solid var(--border); border-radius:0; padding:2px 14px; display:flex; flex-direction:column; gap:8px; }
 .tcb-comp-col:first-child { border-left:0; padding-left:2px; }
 .tcb-comp-col.is-rec { border-left:2px solid var(--accent); box-shadow:none; }
-.tcb-accent-title { font-size:15.5px; font-weight:700; margin:0; line-height:1.25; }
+.tcb-accent-title { font-size:15.5px; font-weight:700; margin:0; line-height:1.25; min-width:0; overflow-wrap:anywhere; }
 .tcb-accent-indigo { color:var(--c-indigo); } .tcb-accent-emerald { color:var(--c-emerald); } .tcb-accent-amber { color:var(--c-amber); }
 .tcb-accent-blue { color:var(--c-blue); } .tcb-accent-rose { color:var(--c-rose); } .tcb-accent-slate { color:var(--c-slate); }
 .tcb-comp-price { font-size:22px; font-weight:750; font-variant-numeric:tabular-nums; }
@@ -170,8 +170,8 @@ html[data-style="native"] .tcb-hero-card::before { opacity:0; }
 .tcb-table th { font-size:11.5px; color:var(--muted); cursor:pointer; user-select:none; white-space:nowrap; }
 .tcb-input { width:100%; padding:7px 10px; border-radius:8px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-family:inherit; font-size:12.5px; outline:none; transition:border-color 140ms var(--ease-out); }
 .tcb-input:focus { border-color:var(--accent); }
-.tcb-form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; }
-.tcb-field { display:flex; flex-direction:column; gap:4px; font-size:12px; }
+.tcb-form-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr)); gap:10px; }
+.tcb-field { min-width:0; display:flex; flex-direction:column; gap:4px; font-size:12px; }
 .tcb-field label { color:var(--muted); font-weight:600; }
 .tcb-approval-details { margin:8px 0 12px; padding-left:18px; font-size:12.5px; color:var(--muted); }
 .tcb-approval-actions { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
@@ -185,15 +185,15 @@ html[data-style="native"] .tcb-hero-card::before { opacity:0; }
 .tcb-step.is-done .tcb-step-line { background:var(--ok); }
 .tcb-step.is-active .tcb-step-node { border-color:var(--accent); color:var(--accent); background:var(--accent-soft); box-shadow:none; }
 .tcb-step.is-active .tcb-step-title { color:var(--accent); }
-.tcb-step-body { padding:2px 0 14px; font-size:12.5px; }
+.tcb-step-body { min-width:0; overflow-wrap:anywhere; padding:2px 0 14px; font-size:12.5px; }
 .tcb-step:last-child .tcb-step-body { padding-bottom:2px; }
 .tcb-step-title { font-weight:650; }
-.tcb-bento { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; }
+.tcb-bento { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:12px; }
 .tcb-bento .tcb-subcard { box-shadow:none; }
 .tcb-list { display:flex; flex-direction:column; gap:0; }
 .tcb-list .tcb-subcard { background:transparent; border:0; border-radius:0; border-top:1px solid var(--border); padding:11px 2px; box-shadow:none; }
 .tcb-list .tcb-subcard:first-child { border-top:0; padding-top:2px; }
-.tcb-subcard { background:var(--input-bg); border:1px solid var(--border); border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:6px; }
+.tcb-subcard { min-width:0; overflow-wrap:anywhere; background:var(--input-bg); border:1px solid var(--border); border-radius:10px; padding:12px; display:flex; flex-direction:column; gap:6px; }
 .tcb-chips { display:flex; flex-wrap:wrap; gap:7px; }
 .tcb-chip { border:1px solid var(--border); background:var(--surface-2); color:var(--text); font-family:inherit; font-size:12px; padding:5px 11px; border-radius:8px; cursor:pointer; transition:transform 140ms var(--ease-out), border-color 140ms var(--ease-out), background-color 140ms var(--ease-out); }
 @media (hover:hover) and (pointer:fine) { .tcb-chip:hover { border-color:var(--accent); background:var(--accent-soft); transform:translate3d(0,-1px,0); } }
@@ -262,7 +262,7 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
   const DEFAULT_SPEC = {
     title: 'TCBUI 智能交互界面',
     subtitle: 'TCB Style S2 / Native 双皮肤四态 · SEP-1865 双向握手',
-    badge: 'v1.0.2',
+    badge: 'v1.0.3',
     blocks: [
       { type: 'hero', title: '本月云端算力支出', subtitle: '较上月优化了空闲实例调度与缓存命中率', value: '¥684.50', delta: '环比 -14.2%', trend: 'up', spark: [820, 790, 745, 760, 710, 684.5], stats: [{ label: '调用次数', value: '3315次' }, { label: 'P95 延迟', value: '1.24s' }, { label: '缓存命中', value: '74.2%' }] },
       { type: 'kpi', title: '核心指标总览', items: [
@@ -523,11 +523,12 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
         const accent = it.accent || ACCENT_CYCLE[idx % ACCENT_CYCLE.length];
         const avatar = createSafeImage(it.avatar, it.title, 'tcb-avatar');
         const cover = createSafeImage(it.image, it.title, 'tcb-media-img');
+        const descText = it.desc ?? it.body ?? it.summary ?? '';
         return markFeatured(el('div', { class: 'tcb-subcard' }, cover, it.eyebrow ? el('span', { class: 'tcb-eyebrow', text: it.eyebrow }) : null,
           el('div', { style: 'display:flex;justify-content:space-between;gap:8px;align-items:center' },
             el('div', { style: 'display:flex;align-items:center;gap:8px;min-width:0' }, avatar, el('h4', { class: `tcb-accent-title tcb-accent-${accent}`, style: 'font-size:14.5px', text: it.title || String(it) })),
             it.badge ? el('span', { class: 'tcb-badge', text: it.badge }) : null),
-          it.desc ? appendRichText(el('div', { class: 'tcb-subtitle' }), it.desc) : null,
+          descText ? appendRichText(el('div', { class: 'tcb-subtitle' }), descText) : null,
           it.meta ? el('div', { class: 'tcb-subtitle tcb-num', text: it.meta }) : null), it);
       })));
   }
@@ -560,17 +561,28 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
     return el('section', { class: 'tcb-card' }, b.title ? el('div', { class: 'tcb-card-head' }, el('h3', { class: 'tcb-card-title', text: b.title })) : null, box);
   }
   function renderTable(b) {
-    const cols = Array.isArray(b.columns) ? b.columns : [], rawRows = Array.isArray(b.rows) ? b.rows : [];
+    const rawCols = Array.isArray(b.columns) ? b.columns : [];
+    const cols = rawCols.map((c) => (c && typeof c === 'object') ? String(c.label ?? c.key ?? '') : String(c ?? ''));
+    const colKeys = rawCols.map((c) => (c && typeof c === 'object' && c.key != null) ? String(c.key) : null);
+    const hasKeys = colKeys.some(Boolean);
+    const rawRows = (Array.isArray(b.rows) ? b.rows : []).map((r) => {
+      if (Array.isArray(r)) return r;
+      if (r && typeof r === 'object') {
+        const vals = Object.values(r);
+        return hasKeys ? colKeys.map((k, idx) => (k != null ? (r[k] ?? '') : (vals[idx] ?? ''))) : vals;
+      }
+      return [String(r ?? '')];
+    });
     let query = '', sortCol = -1, sortAsc = true; const tbody = el('tbody');
     const drawRows = () => {
       while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
-      let rows = rawRows.filter((r) => !query || r.some((c) => String(c).toLowerCase().includes(query)));
+      let rows = rawRows.filter((r) => !query || r.some((c) => String(c ?? '').toLowerCase().includes(query)));
       if (sortCol >= 0) rows = [...rows].sort((a, z) => { const av = a[sortCol], zv = z[sortCol], an = Number(av), zn = Number(zv); const cmp = (!Number.isNaN(an) && !Number.isNaN(zn)) ? an - zn : String(av).localeCompare(String(zv)); return sortAsc ? cmp : -cmp; });
       if (!rows.length) {
         tbody.appendChild(el('tr', null, el('td', { colspan: String(Math.max(1, cols.length)), class: 'tcb-empty', text: query ? '未找到匹配记录' : '暂无数据' })));
         return;
       }
-      rows.forEach((r) => tbody.appendChild(el('tr', null, ...r.map((cell, ci) => el('td', null, ci === b.statusCol ? el('span', { class: 'tcb-badge is-ok', text: cell }) : String(cell))))));
+      rows.forEach((r) => tbody.appendChild(el('tr', null, ...r.map((cell, ci) => ci === b.statusCol ? el('td', null, el('span', { class: 'tcb-badge is-ok', text: String(cell ?? '') })) : appendRichText(el('td'), String(cell ?? ''))))));
     };
     const thead = el('thead', null, el('tr', null, ...cols.map((c, ci) => el('th', { text: c, onclick: () => { if (sortCol === ci) sortAsc = !sortAsc; else { sortCol = ci; sortAsc = true; } drawRows(); } }))));
     drawRows();
@@ -648,8 +660,9 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
       el('div', { style: 'margin-top:10px;display:flex;gap:8px' }, el('button', { type: 'button', class: 'tcb-btn is-primary', text: b.submitLabel || '提交并复制结果', onclick: () => { const json = JSON.stringify(values, null, 2); out.textContent = json; out.style.display = 'block'; navigator.clipboard?.writeText(json).catch(() => {}); callHost('ui/update-model-context', { content: [{ type: 'text', text: json, _meta: { 'com.google.antigravity/ui': { label: b.title || '表单结果' } } }] }, (err) => showToast(`附加上下文失败：${err?.message || '宿主拒绝'}`)); showToast('已附加上下文并复制 JSON'); reportSize(true); } })), out);
   }
   function renderAlert(b) {
-    const tone = ['info', 'ok', 'warn', 'danger'].includes(b.tone) ? b.tone : 'info';
-    const bodyText = b.message ?? b.desc ?? '';
+    const rawTone = b.tone ?? b.level;
+    const tone = ['info', 'ok', 'warn', 'danger'].includes(rawTone) ? rawTone : 'info';
+    const bodyText = b.message ?? b.desc ?? b.text ?? '';
     const actions = Array.isArray(b.actions) && b.actions.length
       ? el('div', { class: 'tcb-alert-actions' }, ...actionButtons(b.actions))
       : null;
@@ -718,61 +731,69 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
   }
   function renderBlock(b) {
     if (!b || typeof b !== 'object') return null;
-    switch (b.type) {
-      case 'hero': case 'weather': return renderHero(b);
-      case 'kpi': case 'metrics': return renderKpi(b);
-      case 'carousel': return renderCarousel(b);
-      case 'comparison': return renderComparison(b);
-      case 'chart': return renderChart(b);
-      case 'table': return renderTable(b);
-      case 'form': return renderForm(b);
-      case 'approval': return renderApproval(b);
-      case 'timeline': case 'thinking': return renderTimeline(b);
-      case 'list': case 'cards': return renderCards(b);
-      case 'tabs': return renderTabs(b);
-      case 'grid': return renderGrid(b);
-      case 'alert': case 'callout': return renderAlert(b);
-      default: return renderCards({ title: b.type, items: [{ title: b.title || '未知组件', desc: JSON.stringify(b).slice(0, 120) }] });
+    try {
+      switch (b.type) {
+        case 'hero': case 'weather': return renderHero(b);
+        case 'kpi': case 'metrics': return renderKpi(b);
+        case 'carousel': return renderCarousel(b);
+        case 'comparison': return renderComparison(b);
+        case 'chart': return renderChart(b);
+        case 'table': return renderTable(b);
+        case 'form': return renderForm(b);
+        case 'approval': return renderApproval(b);
+        case 'timeline': case 'thinking': return renderTimeline(b);
+        case 'list': case 'cards': return renderCards(b);
+        case 'tabs': return renderTabs(b);
+        case 'grid': return renderGrid(b);
+        case 'alert': case 'callout': return renderAlert(b);
+        default: return renderCards({ title: b.type, items: [{ title: b.title || '未知组件', desc: JSON.stringify(b).slice(0, 120) }] });
+      }
+    } catch (err) {
+      return renderAlert({ tone: 'danger', title: `区块渲染异常（${String(b?.type || 'unknown')}）`, message: String(err?.message || err) });
     }
   }
   function render() {
-    while (app.firstChild) app.removeChild(app.firstChild);
-    if (inHostFrame && !hasExplicitSpec) {
-      topbarRefs = null;
-      app.appendChild(el('div', { class: 'tcb-empty', style: 'padding:14px', text: '正在载入界面…' }));
+    try {
+      while (app.firstChild) app.removeChild(app.firstChild);
+      if (inHostFrame && !hasExplicitSpec) {
+        topbarRefs = null;
+        app.appendChild(el('div', { class: 'tcb-empty', style: 'padding:14px', text: '正在载入界面…' }));
+        return;
+      }
+      const style = html.getAttribute('data-style') || 'tcb', theme = html.getAttribute('data-theme') || 'dark';
+      html.setAttribute('data-collapsed', isCollapsed ? 'true' : 'false');
+      const btnTcb = el('button', { type: 'button', class: 'tcb-seg-btn' + (style === 'tcb' ? ' is-active' : ''), text: 'TCB S2', onclick: () => { html.setAttribute('data-style', 'tcb'); syncTopbarState(); } });
+      const btnNative = el('button', { type: 'button', class: 'tcb-seg-btn' + (style === 'native' ? ' is-active' : ''), text: 'Native', onclick: () => { html.setAttribute('data-style', 'native'); syncTopbarState(); } });
+      const btnTheme = el('button', { type: 'button', class: 'tcb-btn', text: theme === 'dark' ? '亮色' : '暗色', onclick: (ev) => switchTheme((html.getAttribute('data-theme') || 'dark') === 'dark' ? 'light' : 'dark', ev.currentTarget) });
+      const btnDisplay = el('button', { type: 'button', class: 'tcb-btn', 'aria-expanded': isCollapsed ? 'false' : 'true', text: isCollapsed ? '展开' : '收起', onclick: () => {
+        isCollapsed = !isCollapsed;
+        html.setAttribute('data-collapsed', isCollapsed ? 'true' : 'false');
+        syncTopbarState();
+        reportSize(true);
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => reportSize(true));
+      } });
+      topbarRefs = { btnTcb, btnNative, btnTheme, btnDisplay };
+      app.appendChild(el('header', { class: 'tcb-topbar' },
+        el('div', { class: 'tcb-brand' }, el('h1', { class: 'tcb-title', text: currentSpec.title || 'TCBUI' }), currentSpec.badge ? el('span', { class: 'tcb-badge', text: currentSpec.badge }) : null),
+        el('div', { class: 'tcb-controls' },
+          el('div', { class: 'tcb-seg', role: 'group', 'aria-label': '皮肤切换' }, btnTcb, btnNative),
+          btnTheme,
+          btnDisplay,
+          el('button', { type: 'button', class: 'tcb-btn', text: '导出 HTML', onclick: exportCurrentHtml }))));
+      const bodyWrap = el('div', { class: 'tcb-body' });
+      if (currentSpec.subtitle) bodyWrap.appendChild(appendRichText(el('div', { class: 'tcb-subtitle', style: 'padding:0 4px' }), currentSpec.subtitle));
+      (Array.isArray(currentSpec.blocks) ? currentSpec.blocks : []).forEach((b) => { const n = renderBlock(b); if (n) bodyWrap.appendChild(n); });
+      if (Array.isArray(currentSpec.promptChips) && currentSpec.promptChips.length) {
+        bodyWrap.appendChild(el('div', { class: 'tcb-chips', style: 'margin-top:4px' }, ...currentSpec.promptChips.map((chip) => el('button', { type: 'button', class: 'tcb-chip', text: chip, onclick: () => { navigator.clipboard?.writeText(chip).catch(() => {}); callHost('ui/message', { role: 'user', content: [{ type: 'text', text: chip }] }, (err) => showToast(`发送失败：${err?.message || '宿主拒绝'}`)); showToast(`已复制跟进建议：${chip}`); } }))));
+      }
+      app.appendChild(bodyWrap);
+    } catch (err) {
+      while (app.firstChild) app.removeChild(app.firstChild);
+      app.appendChild(renderAlert({ tone: 'danger', title: '界面渲染异常', message: String(err?.message || err) }));
+    } finally {
       if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => reportSize(true));
       else reportSize(true);
-      return;
     }
-    const style = html.getAttribute('data-style') || 'tcb', theme = html.getAttribute('data-theme') || 'dark';
-    html.setAttribute('data-collapsed', isCollapsed ? 'true' : 'false');
-    const btnTcb = el('button', { type: 'button', class: 'tcb-seg-btn' + (style === 'tcb' ? ' is-active' : ''), text: 'TCB S2', onclick: () => { html.setAttribute('data-style', 'tcb'); syncTopbarState(); } });
-    const btnNative = el('button', { type: 'button', class: 'tcb-seg-btn' + (style === 'native' ? ' is-active' : ''), text: 'Native', onclick: () => { html.setAttribute('data-style', 'native'); syncTopbarState(); } });
-    const btnTheme = el('button', { type: 'button', class: 'tcb-btn', text: theme === 'dark' ? '亮色' : '暗色', onclick: (ev) => switchTheme((html.getAttribute('data-theme') || 'dark') === 'dark' ? 'light' : 'dark', ev.currentTarget) });
-    const btnDisplay = el('button', { type: 'button', class: 'tcb-btn', 'aria-expanded': isCollapsed ? 'false' : 'true', text: isCollapsed ? '展开' : '收起', onclick: () => {
-      isCollapsed = !isCollapsed;
-      html.setAttribute('data-collapsed', isCollapsed ? 'true' : 'false');
-      syncTopbarState();
-      reportSize(true);
-      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => reportSize(true));
-    } });
-    topbarRefs = { btnTcb, btnNative, btnTheme, btnDisplay };
-    app.appendChild(el('header', { class: 'tcb-topbar' },
-      el('div', { class: 'tcb-brand' }, el('h1', { class: 'tcb-title', text: currentSpec.title || 'TCBUI' }), currentSpec.badge ? el('span', { class: 'tcb-badge', text: currentSpec.badge }) : null),
-      el('div', { class: 'tcb-controls' },
-        el('div', { class: 'tcb-seg', role: 'group', 'aria-label': '皮肤切换' }, btnTcb, btnNative),
-        btnTheme,
-        btnDisplay,
-        el('button', { type: 'button', class: 'tcb-btn', text: '导出 HTML', onclick: exportCurrentHtml }))));
-    const bodyWrap = el('div', { class: 'tcb-body' });
-    if (currentSpec.subtitle) bodyWrap.appendChild(appendRichText(el('div', { class: 'tcb-subtitle', style: 'padding:0 4px' }), currentSpec.subtitle));
-    (Array.isArray(currentSpec.blocks) ? currentSpec.blocks : []).forEach((b) => { const n = renderBlock(b); if (n) bodyWrap.appendChild(n); });
-    if (Array.isArray(currentSpec.promptChips) && currentSpec.promptChips.length) {
-      bodyWrap.appendChild(el('div', { class: 'tcb-chips', style: 'margin-top:4px' }, ...currentSpec.promptChips.map((chip) => el('button', { type: 'button', class: 'tcb-chip', text: chip, onclick: () => { navigator.clipboard?.writeText(chip).catch(() => {}); callHost('ui/message', { role: 'user', content: [{ type: 'text', text: chip }] }, (err) => showToast(`发送失败：${err?.message || '宿主拒绝'}`)); showToast(`已复制跟进建议：${chip}`); } }))));
-    }
-    app.appendChild(bodyWrap);
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => reportSize(true));
-    else reportSize(true);
   }
   const INIT_REQ_ID = 1;
   window.addEventListener('message', (ev) => {
@@ -815,7 +836,7 @@ html[data-motion="off"] *, html[data-motion="off"] *::before, html[data-motion="
       render();
     }
   });
-  postHostRequest(INIT_REQ_ID, 'ui/initialize', { appInfo: { name: 'tcbui', version: '1.0.2' }, protocolVersion: '2026-01-26', appCapabilities: {} });
+  postHostRequest(INIT_REQ_ID, 'ui/initialize', { appInfo: { name: 'tcbui', version: '1.0.3' }, protocolVersion: '2026-01-26', appCapabilities: {} });
   if (typeof ResizeObserver === 'function') {
     const ro = new ResizeObserver(() => reportSize());
     ro.observe(app);

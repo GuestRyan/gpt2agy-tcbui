@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const APP_HTML_PATH = path.join(__dirname, 'tcbui-app.html');
 const RESOURCE_URI = 'ui://tcbui/app';
-const SERVER_INFO = { name: 'tcbui', version: '1.0.2' };
+const SERVER_INFO = { name: 'tcbui', version: '1.0.3' };
 const ALLOWED_TYPES = new Set(['hero','weather','kpi','metrics','carousel','comparison','chart','table','form','approval','timeline','thinking','list','cards','tabs','grid','alert','callout']);
 const ALLOWED_STYLES = new Set(['tcb','native']);
 const ALLOWED_THEMES = new Set(['auto','dark','light']);
@@ -38,10 +38,62 @@ function validateBlocks(blocks, prefix, errors, hints) {
     if (!b || typeof b !== 'object' || Array.isArray(b)) { errors.push(`${loc} 必须是对象`); return; }
     if (typeof b.type !== 'string' || !ALLOWED_TYPES.has(b.type)) { errors.push(`${loc}.type "${String(b.type)}" 不在 Catalog 内`); hints.push(`允许类型：${[...ALLOWED_TYPES].join(', ')}`); }
     if (['kpi','metrics','carousel','comparison','cards','list'].includes(b.type) && !Array.isArray(b.items)) errors.push(`${loc}.items 必须是数组`);
-    if (b.type === 'chart' && !Array.isArray(b.data)) errors.push(`${loc}.data 必须是数组`);
-    if (b.type === 'table' && (!Array.isArray(b.columns) || !Array.isArray(b.rows))) errors.push(`${loc} 需要 columns 与 rows 数组`);
-    if (b.type === 'form' && !Array.isArray(b.fields)) errors.push(`${loc}.fields 必须是数组`);
-    if ((b.type === 'timeline' || b.type === 'thinking') && !Array.isArray(b.steps)) errors.push(`${loc}.steps 必须是数组`);
+    if ((b.type === 'kpi' || b.type === 'metrics') && Array.isArray(b.items)) {
+      b.items.forEach((it, ii) => {
+        if (!it || typeof it !== 'object' || it.label === undefined || it.value === undefined) errors.push(`${loc}.items[${ii}] 需要 label 与 value`);
+      });
+    }
+    if ((b.type === 'cards' || b.type === 'list') && Array.isArray(b.items)) {
+      b.items.forEach((it, ii) => {
+        if (it && typeof it === 'object' && it.body !== undefined && it.desc === undefined) errors.push(`${loc}.items[${ii}] 使用了无效字段 body，请改用 desc`);
+      });
+    }
+    if (b.type === 'alert' || b.type === 'callout') {
+      if (b.level !== undefined && b.tone === undefined) errors.push(`${loc} 使用了无效字段 level，请改用 tone (info|ok|warn|danger)`);
+      if (b.text !== undefined && b.message === undefined && b.desc === undefined) errors.push(`${loc} 使用了无效字段 text，请改用 message`);
+    }
+    if (b.type === 'chart') {
+      if (!Array.isArray(b.data)) errors.push(`${loc}.data 必须是数组`);
+      else b.data.forEach((d, di) => {
+        if (!d || typeof d !== 'object' || d.label === undefined || !Number.isFinite(Number(d.value))) errors.push(`${loc}.data[${di}] 需要 label 与数值 value`);
+      });
+    }
+    if (b.type === 'table') {
+      if (!Array.isArray(b.columns) || !b.columns.length) {
+        errors.push(`${loc} 需要非空 columns 字符串数组`);
+        hints.push('table.columns 须为字符串数组，例如 ["项","值"]，不要传 {key,label} 对象');
+      } else {
+        b.columns.forEach((c, ci) => {
+          if (typeof c !== 'string') {
+            errors.push(`${loc}.columns[${ci}] 必须是字符串`);
+            if (!hints.includes('table.columns 须为字符串数组，例如 ["项","值"]，不要传 {key,label} 对象')) hints.push('table.columns 须为字符串数组，例如 ["项","值"]，不要传 {key,label} 对象');
+          }
+        });
+      }
+      if (!Array.isArray(b.rows)) {
+        errors.push(`${loc} 需要 rows 二维数组`);
+        hints.push('table.rows 须为二维数组，例如 [["项1","值1"]]');
+      } else {
+        b.rows.forEach((r, ri) => {
+          if (!Array.isArray(r)) {
+            errors.push(`${loc}.rows[${ri}] 必须是数组（二维数组），不要传对象`);
+            if (!hints.includes('table.rows 须为二维数组，例如 [["项1","值1"]]')) hints.push('table.rows 须为二维数组，例如 [["项1","值1"]]');
+          }
+        });
+      }
+    }
+    if (b.type === 'form') {
+      if (!Array.isArray(b.fields)) errors.push(`${loc}.fields 必须是数组`);
+      else b.fields.forEach((f, fi) => {
+        if (!f || typeof f !== 'object' || typeof f.id !== 'string' || !f.id.trim()) errors.push(`${loc}.fields[${fi}] 需要非空字符串 id`);
+      });
+    }
+    if (b.type === 'timeline' || b.type === 'thinking') {
+      if (!Array.isArray(b.steps)) errors.push(`${loc}.steps 必须是数组`);
+      else b.steps.forEach((s, si) => {
+        if (!s || typeof s !== 'object' || typeof s.title !== 'string') errors.push(`${loc}.steps[${si}] 需要字符串 title`);
+      });
+    }
     if (b.type === 'tabs') {
       if (!Array.isArray(b.tabs) || !b.tabs.length) errors.push(`${loc}.tabs 必须是非空数组`);
       else b.tabs.forEach((t, ti) => { if (Array.isArray(t?.blocks)) validateBlocks(t.blocks, `${loc}.tabs[${ti}].blocks`, errors, hints); });

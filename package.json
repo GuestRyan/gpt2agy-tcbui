@@ -1,6 +1,6 @@
 {
   "name": "gpt2agy-tcbui",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "type": "module",
   "description": "零外部依赖的 Antigravity 多样式声明式智能交互界面插件（TCB Style S2 / Native 原生双皮肤四态）",

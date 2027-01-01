@@ -13,7 +13,7 @@
   const DEFAULT_SPEC = {
     title: 'TCBUI 智能交互界面',
     subtitle: 'TCB Style S2 / Native 双皮肤四态 · SEP-1865 双向握手',
-    badge: 'v1.0.2',
+    badge: 'v1.0.3',
     blocks: [
       { type: 'hero', title: '本月云端算力支出', subtitle: '较上月优化了空闲实例调度与缓存命中率', value: '¥684.50', delta: '环比 -14.2%', trend: 'up', spark: [820, 790, 745, 760, 710, 684.5], stats: [{ label: '调用次数', value: '3315次' }, { label: 'P95 延迟', value: '1.24s' }, { label: '缓存命中', value: '74.2%' }] },
       { type: 'kpi', title: '核心指标总览', items: [
@@ -274,11 +274,12 @@
         const accent = it.accent || ACCENT_CYCLE[idx % ACCENT_CYCLE.length];
         const avatar = createSafeImage(it.avatar, it.title, 'tcb-avatar');
         const cover = createSafeImage(it.image, it.title, 'tcb-media-img');
+        const descText = it.desc ?? it.body ?? it.summary ?? '';
         return markFeatured(el('div', { class: 'tcb-subcard' }, cover, it.eyebrow ? el('span', { class: 'tcb-eyebrow', text: it.eyebrow }) : null,
           el('div', { style: 'display:flex;justify-content:space-between;gap:8px;align-items:center' },
             el('div', { style: 'display:flex;align-items:center;gap:8px;min-width:0' }, avatar, el('h4', { class: `tcb-accent-title tcb-accent-${accent}`, style: 'font-size:14.5px', text: it.title || String(it) })),
             it.badge ? el('span', { class: 'tcb-badge', text: it.badge }) : null),
-          it.desc ? appendRichText(el('div', { class: 'tcb-subtitle' }), it.desc) : null,
+          descText ? appendRichText(el('div', { class: 'tcb-subtitle' }), descText) : null,
           it.meta ? el('div', { class: 'tcb-subtitle tcb-num', text: it.meta }) : null), it);
       })));
   }
@@ -311,17 +312,28 @@
     return el('section', { class: 'tcb-card' }, b.title ? el('div', { class: 'tcb-card-head' }, el('h3', { class: 'tcb-card-title', text: b.title })) : null, box);
   }
   function renderTable(b) {
-    const cols = Array.isArray(b.columns) ? b.columns : [], rawRows = Array.isArray(b.rows) ? b.rows : [];
+    const rawCols = Array.isArray(b.columns) ? b.columns : [];
+    const cols = rawCols.map((c) => (c && typeof c === 'object') ? String(c.label ?? c.key ?? '') : String(c ?? ''));
+    const colKeys = rawCols.map((c) => (c && typeof c === 'object' && c.key != null) ? String(c.key) : null);
+    const hasKeys = colKeys.some(Boolean);
+    const rawRows = (Array.isArray(b.rows) ? b.rows : []).map((r) => {
+      if (Array.isArray(r)) return r;
+      if (r && typeof r === 'object') {
+        const vals = Object.values(r);
+        return hasKeys ? colKeys.map((k, idx) => (k != null ? (r[k] ?? '') : (vals[idx] ?? ''))) : vals;
+      }
+      return [String(r ?? '')];
+    });
     let query = '', sortCol = -1, sortAsc = true; const tbody = el('tbody');
     const drawRows = () => {
       while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
-      let rows = rawRows.filter((r) => !query || r.some((c) => String(c).toLowerCase().includes(query)));
+      let rows = rawRows.filter((r) => !query || r.some((c) => String(c ?? '').toLowerCase().includes(query)));
       if (sortCol >= 0) rows = [...rows].sort((a, z) => { const av = a[sortCol], zv = z[sortCol], an = Number(av), zn = Number(zv); const cmp = (!Number.isNaN(an) && !Number.isNaN(zn)) ? an - zn : String(av).localeCompare(String(zv)); return sortAsc ? cmp : -cmp; });
       if (!rows.length) {
         tbody.appendChild(el('tr', null, el('td', { colspan: String(Math.max(1, cols.length)), class: 'tcb-empty', text: query ? '未找到匹配记录' : '暂无数据' })));
         return;
       }
-      rows.forEach((r) => tbody.appendChild(el('tr', null, ...r.map((cell, ci) => el('td', null, ci === b.statusCol ? el('span', { class: 'tcb-badge is-ok', text: cell }) : String(cell))))));
+      rows.forEach((r) => tbody.appendChild(el('tr', null, ...r.map((cell, ci) => ci === b.statusCol ? el('td', null, el('span', { class: 'tcb-badge is-ok', text: String(cell ?? '') })) : appendRichText(el('td'), String(cell ?? ''))))));
     };
     const thead = el('thead', null, el('tr', null, ...cols.map((c, ci) => el('th', { text: c, onclick: () => { if (sortCol === ci) sortAsc = !sortAsc; else { sortCol = ci; sortAsc = true; } drawRows(); } }))));
     drawRows();
@@ -399,8 +411,9 @@
       el('div', { style: 'margin-top:10px;display:flex;gap:8px' }, el('button', { type: 'button', class: 'tcb-btn is-primary', text: b.submitLabel || '提交并复制结果', onclick: () => { const json = JSON.stringify(values, null, 2); out.textContent = json; out.style.display = 'block'; navigator.clipboard?.writeText(json).catch(() => {}); callHost('ui/update-model-context', { content: [{ type: 'text', text: json, _meta: { 'com.google.antigravity/ui': { label: b.title || '表单结果' } } }] }, (err) => showToast(`附加上下文失败：${err?.message || '宿主拒绝'}`)); showToast('已附加上下文并复制 JSON'); reportSize(true); } })), out);
   }
   function renderAlert(b) {
-    const tone = ['info', 'ok', 'warn', 'danger'].includes(b.tone) ? b.tone : 'info';
-    const bodyText = b.message ?? b.desc ?? '';
+    const rawTone = b.tone ?? b.level;
+    const tone = ['info', 'ok', 'warn', 'danger'].includes(rawTone) ? rawTone : 'info';
+    const bodyText = b.message ?? b.desc ?? b.text ?? '';
     const actions = Array.isArray(b.actions) && b.actions.length
       ? el('div', { class: 'tcb-alert-actions' }, ...actionButtons(b.actions))
       : null;
@@ -469,61 +482,69 @@
   }
   function renderBlock(b) {
     if (!b || typeof b !== 'object') return null;
-    switch (b.type) {
-      case 'hero': case 'weather': return renderHero(b);
-      case 'kpi': case 'metrics': return renderKpi(b);
-      case 'carousel': return renderCarousel(b);
-      case 'comparison': return renderComparison(b);
-      case 'chart': return renderChart(b);
-      case 'table': return renderTable(b);
-      case 'form': return renderForm(b);
-      case 'approval': return renderApproval(b);
-      case 'timeline': case 'thinking': return renderTimeline(b);
-      case 'list': case 'cards': return renderCards(b);
-      case 'tabs': return renderTabs(b);
-      case 'grid': return renderGrid(b);
-      case 'alert': case 'callout': return renderAlert(b);
-      default: return renderCards({ title: b.type, items: [{ title: b.title || '未知组件', desc: JSON.stringify(b).slice(0, 120) }] });
+    try {
+      switch (b.type) {
+        case 'hero': case 'weather': return renderHero(b);
+        case 'kpi': case 'metrics': return renderKpi(b);
+        case 'carousel': return renderCarousel(b);
+        case 'comparison': return renderComparison(b);
+        case 'chart': return renderChart(b);
+        case 'table': return renderTable(b);
+        case 'form': return renderForm(b);
+        case 'approval': return renderApproval(b);
+        case 'timeline': case 'thinking': return renderTimeline(b);
+        case 'list': case 'cards': return renderCards(b);
+        case 'tabs': return renderTabs(b);
+        case 'grid': return renderGrid(b);
+        case 'alert': case 'callout': return renderAlert(b);
+        default: return renderCards({ title: b.type, items: [{ title: b.title || '未知组件', desc: JSON.stringify(b).slice(0, 120) }] });
+      }
+    } catch (err) {
+      return renderAlert({ tone: 'danger', title: `区块渲染异常（${String(b?.type || 'unknown')}）`, message: String(err?.message || err) });
     }
   }
   function render() {
-    while (app.firstChild) app.removeChild(app.firstChild);
-    if (inHostFrame && !hasExplicitSpec) {
-      topbarRefs = null;
-      app.appendChild(el('div', { class: 'tcb-empty', style: 'padding:14px', text: '正在载入界面…' }));
+    try {
+      while (app.firstChild) app.removeChild(app.firstChild);
+      if (inHostFrame && !hasExplicitSpec) {
+        topbarRefs = null;
+        app.appendChild(el('div', { class: 'tcb-empty', style: 'padding:14px', text: '正在载入界面…' }));
+        return;
+      }
+      const style = html.getAttribute('data-style') || 'tcb', theme = html.getAttribute('data-theme') || 'dark';
+      html.setAttribute('data-collapsed', isCollapsed ? 'true' : 'false');
+      const btnTcb = el('button', { type: 'button', class: 'tcb-seg-btn' + (style === 'tcb' ? ' is-active' : ''), text: 'TCB S2', onclick: () => { html.setAttribute('data-style', 'tcb'); syncTopbarState(); } });
+      const btnNative = el('button', { type: 'button', class: 'tcb-seg-btn' + (style === 'native' ? ' is-active' : ''), text: 'Native', onclick: () => { html.setAttribute('data-style', 'native'); syncTopbarState(); } });
+      const btnTheme = el('button', { type: 'button', class: 'tcb-btn', text: theme === 'dark' ? '亮色' : '暗色', onclick: (ev) => switchTheme((html.getAttribute('data-theme') || 'dark') === 'dark' ? 'light' : 'dark', ev.currentTarget) });
+      const btnDisplay = el('button', { type: 'button', class: 'tcb-btn', 'aria-expanded': isCollapsed ? 'false' : 'true', text: isCollapsed ? '展开' : '收起', onclick: () => {
+        isCollapsed = !isCollapsed;
+        html.setAttribute('data-collapsed', isCollapsed ? 'true' : 'false');
+        syncTopbarState();
+        reportSize(true);
+        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => reportSize(true));
+      } });
+      topbarRefs = { btnTcb, btnNative, btnTheme, btnDisplay };
+      app.appendChild(el('header', { class: 'tcb-topbar' },
+        el('div', { class: 'tcb-brand' }, el('h1', { class: 'tcb-title', text: currentSpec.title || 'TCBUI' }), currentSpec.badge ? el('span', { class: 'tcb-badge', text: currentSpec.badge }) : null),
+        el('div', { class: 'tcb-controls' },
+          el('div', { class: 'tcb-seg', role: 'group', 'aria-label': '皮肤切换' }, btnTcb, btnNative),
+          btnTheme,
+          btnDisplay,
+          el('button', { type: 'button', class: 'tcb-btn', text: '导出 HTML', onclick: exportCurrentHtml }))));
+      const bodyWrap = el('div', { class: 'tcb-body' });
+      if (currentSpec.subtitle) bodyWrap.appendChild(appendRichText(el('div', { class: 'tcb-subtitle', style: 'padding:0 4px' }), currentSpec.subtitle));
+      (Array.isArray(currentSpec.blocks) ? currentSpec.blocks : []).forEach((b) => { const n = renderBlock(b); if (n) bodyWrap.appendChild(n); });
+      if (Array.isArray(currentSpec.promptChips) && currentSpec.promptChips.length) {
+        bodyWrap.appendChild(el('div', { class: 'tcb-chips', style: 'margin-top:4px' }, ...currentSpec.promptChips.map((chip) => el('button', { type: 'button', class: 'tcb-chip', text: chip, onclick: () => { navigator.clipboard?.writeText(chip).catch(() => {}); callHost('ui/message', { role: 'user', content: [{ type: 'text', text: chip }] }, (err) => showToast(`发送失败：${err?.message || '宿主拒绝'}`)); showToast(`已复制跟进建议：${chip}`); } }))));
+      }
+      app.appendChild(bodyWrap);
+    } catch (err) {
+      while (app.firstChild) app.removeChild(app.firstChild);
+      app.appendChild(renderAlert({ tone: 'danger', title: '界面渲染异常', message: String(err?.message || err) }));
+    } finally {
       if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => reportSize(true));
       else reportSize(true);
-      return;
     }
-    const style = html.getAttribute('data-style') || 'tcb', theme = html.getAttribute('data-theme') || 'dark';
-    html.setAttribute('data-collapsed', isCollapsed ? 'true' : 'false');
-    const btnTcb = el('button', { type: 'button', class: 'tcb-seg-btn' + (style === 'tcb' ? ' is-active' : ''), text: 'TCB S2', onclick: () => { html.setAttribute('data-style', 'tcb'); syncTopbarState(); } });
-    const btnNative = el('button', { type: 'button', class: 'tcb-seg-btn' + (style === 'native' ? ' is-active' : ''), text: 'Native', onclick: () => { html.setAttribute('data-style', 'native'); syncTopbarState(); } });
-    const btnTheme = el('button', { type: 'button', class: 'tcb-btn', text: theme === 'dark' ? '亮色' : '暗色', onclick: (ev) => switchTheme((html.getAttribute('data-theme') || 'dark') === 'dark' ? 'light' : 'dark', ev.currentTarget) });
-    const btnDisplay = el('button', { type: 'button', class: 'tcb-btn', 'aria-expanded': isCollapsed ? 'false' : 'true', text: isCollapsed ? '展开' : '收起', onclick: () => {
-      isCollapsed = !isCollapsed;
-      html.setAttribute('data-collapsed', isCollapsed ? 'true' : 'false');
-      syncTopbarState();
-      reportSize(true);
-      if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => reportSize(true));
-    } });
-    topbarRefs = { btnTcb, btnNative, btnTheme, btnDisplay };
-    app.appendChild(el('header', { class: 'tcb-topbar' },
-      el('div', { class: 'tcb-brand' }, el('h1', { class: 'tcb-title', text: currentSpec.title || 'TCBUI' }), currentSpec.badge ? el('span', { class: 'tcb-badge', text: currentSpec.badge }) : null),
-      el('div', { class: 'tcb-controls' },
-        el('div', { class: 'tcb-seg', role: 'group', 'aria-label': '皮肤切换' }, btnTcb, btnNative),
-        btnTheme,
-        btnDisplay,
-        el('button', { type: 'button', class: 'tcb-btn', text: '导出 HTML', onclick: exportCurrentHtml }))));
-    const bodyWrap = el('div', { class: 'tcb-body' });
-    if (currentSpec.subtitle) bodyWrap.appendChild(appendRichText(el('div', { class: 'tcb-subtitle', style: 'padding:0 4px' }), currentSpec.subtitle));
-    (Array.isArray(currentSpec.blocks) ? currentSpec.blocks : []).forEach((b) => { const n = renderBlock(b); if (n) bodyWrap.appendChild(n); });
-    if (Array.isArray(currentSpec.promptChips) && currentSpec.promptChips.length) {
-      bodyWrap.appendChild(el('div', { class: 'tcb-chips', style: 'margin-top:4px' }, ...currentSpec.promptChips.map((chip) => el('button', { type: 'button', class: 'tcb-chip', text: chip, onclick: () => { navigator.clipboard?.writeText(chip).catch(() => {}); callHost('ui/message', { role: 'user', content: [{ type: 'text', text: chip }] }, (err) => showToast(`发送失败：${err?.message || '宿主拒绝'}`)); showToast(`已复制跟进建议：${chip}`); } }))));
-    }
-    app.appendChild(bodyWrap);
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => reportSize(true));
-    else reportSize(true);
   }
   const INIT_REQ_ID = 1;
   window.addEventListener('message', (ev) => {
@@ -566,7 +587,7 @@
       render();
     }
   });
-  postHostRequest(INIT_REQ_ID, 'ui/initialize', { appInfo: { name: 'tcbui', version: '1.0.2' }, protocolVersion: '2026-01-26', appCapabilities: {} });
+  postHostRequest(INIT_REQ_ID, 'ui/initialize', { appInfo: { name: 'tcbui', version: '1.0.3' }, protocolVersion: '2026-01-26', appCapabilities: {} });
   if (typeof ResizeObserver === 'function') {
     const ro = new ResizeObserver(() => reportSize());
     ro.observe(app);

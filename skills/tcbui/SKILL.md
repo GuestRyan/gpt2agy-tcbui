@@ -1,6 +1,6 @@
 ---
 name: tcbui
-description: Render zero-dependency declarative interactive UI cards via the tcbui MCP App (v1.0.2) with restrained TCB Style S2 and Native dual skins.
+description: Render zero-dependency declarative interactive UI cards via the tcbui MCP App (v1.0.3) with restrained TCB Style S2 and Native dual skins.
 ---
 # TCBUI 智能交互界面组件规范
 
